@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 BcalcOS Welcome Center
-version1.5
+version1.5.5
 
 Features:
 - category sidebar and two-column application cards
@@ -114,6 +114,7 @@ APPS_CONFIG = {
         ("Quail Calc", None),
         ("Quail Converter", None),
         ("Quail Reminder", None),
+        ("Quail Snap", None),
     ],
     "Development": [
         ("Geany", None),
@@ -315,6 +316,7 @@ ICON_NAMES = {
     "Quail Calc": "x-office-spreadsheet-symbolic",
     "Quail Converter": "accessories-calculator-symbolic",
     "Quail Reminder": "appointment-soon-symbolic",
+    "Quail Snap": "camera-photo-symbolic",
     "Geany": "accessories-text-editor-symbolic",
     "Meld": "applications-development-symbolic",
     "Vim": "accessories-text-editor-symbolic",
@@ -392,6 +394,7 @@ FALLBACK_EXECUTABLES = {
     "Quail System": "/usr/bin/quail-system",
     "Quail Scan": "/usr/bin/quail-scan",
     "Quail Crypt": "/usr/bin/quail-crypt",
+    "Quail Snap": "/usr/bin/quail-snap",
     "Geany": "geany",
     "Meld": "meld",
     "AisleRiot": "sol",
@@ -447,6 +450,7 @@ DESKTOP_EXECUTABLE_ALIASES = {
     "Quail System": ("quail-system",),
     "Quail Scan": ("quail-scan",),
     "Quail Crypt": ("quail-crypt",),
+    "Quail Snap": ("quail-snap",),
     "Geany": ("geany",),
     "Meld": ("meld",),
     "AisleRiot": ("sol", "aisleriot"),

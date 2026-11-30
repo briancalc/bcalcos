@@ -13,7 +13,11 @@ ROOT_EXCLUDED_PATHS = (
     "/dev/*",
     "/run/*",
     "/tmp/*",
+    "/var/media/*",
+    "/var/mnt/*",
+    "/var/swapfile/*",
     "/var/tmp/*",
+    "/var/lib/live/config/*",
     "/var/crash/*",
     "/lost+found",
 )

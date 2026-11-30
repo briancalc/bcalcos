@@ -41,6 +41,8 @@ FONT_PRIMARY = "Inter"
 FONT_HEADING = "Poppins"
 FONT_MONO = "monospace"
 
+BRAND_ICON_PATH = "/usr/share/bcalcosbrand/quail-system-icon.png"
+
 
 # ============================================================
 # System information helpers
@@ -564,6 +566,52 @@ class QuailSystem:
             pady=(20, 0)
         )
 
+        self.menu = tk.Menu(
+            header,
+            tearoff=0,
+            bg=COLOR_SURFACE,
+            fg=COLOR_TEXT,
+            activebackground=COLOR_PRIMARY_LIGHT_LIGHT,
+            activeforeground=COLOR_TEXT,
+            relief="solid",
+            bd=1,
+            font=self.font_label
+        )
+
+        self.menu.add_command(
+            label="About",
+            command=self.show_about
+        )
+
+        self.menu.add_separator()
+
+        self.menu.add_command(
+            label="Close",
+            command=self.root.destroy
+        )
+
+        self.menu_button = tk.Button(
+            header,
+            text="\u2630",
+            command=self.show_menu,
+            font=self.font_section,
+            fg=COLOR_TEXT,
+            bg=COLOR_BG,
+            activeforeground=COLOR_TEXT,
+            activebackground=COLOR_SURFACE_ALT,
+            relief="flat",
+            bd=0,
+            highlightthickness=0,
+            padx=8,
+            pady=4,
+            cursor="hand2"
+        )
+
+        self.menu_button.pack(
+            side="right",
+            anchor="ne"
+        )
+
         title = tk.Label(
             header,
             text="Quail System",
@@ -801,6 +849,152 @@ class QuailSystem:
             sticky="ew",
             padx=(5, 0)
         )
+
+
+    # --------------------------------------------------------
+    # Menu
+    # --------------------------------------------------------
+
+    def show_menu(self):
+
+        self.menu.tk_popup(
+            self.menu_button.winfo_rootx(),
+            self.menu_button.winfo_rooty() + self.menu_button.winfo_height()
+        )
+
+
+    def show_about(self):
+
+        about = tk.Toplevel(self.root)
+
+        about.title("About Quail System")
+
+        about.configure(
+            bg=COLOR_SURFACE,
+            highlightbackground=COLOR_BORDER_GOLD,
+            highlightthickness=1
+        )
+
+        about.resizable(False, False)
+        about.transient(self.root)
+
+        accent = tk.Frame(
+            about,
+            height=4,
+            bg=COLOR_PRIMARY
+        )
+
+        accent.pack(
+            fill="x"
+        )
+
+        body = tk.Frame(
+            about,
+            bg=COLOR_SURFACE
+        )
+
+        body.pack(
+            fill="both",
+            expand=True,
+            padx=28,
+            pady=24
+        )
+
+        try:
+            brand_image = tk.PhotoImage(file=BRAND_ICON_PATH)
+            factor = max(1, brand_image.height() // 90)
+            brand_image = brand_image.subsample(factor, factor)
+            about.brand_image = brand_image
+            icon = tk.Label(
+                body,
+                image=brand_image,
+                bg=COLOR_SURFACE
+            )
+        except Exception:
+            icon = tk.Label(
+                body,
+                text="Quail System",
+                font=self.font_title,
+                fg=COLOR_PRIMARY,
+                bg=COLOR_SURFACE
+            )
+
+        icon.pack(
+            pady=(0, 12)
+        )
+
+        name = tk.Label(
+            body,
+            text="Quail System",
+            font=self.font_title,
+            fg=COLOR_TEXT,
+            bg=COLOR_SURFACE
+        )
+
+        name.pack()
+
+        version = tk.Label(
+            body,
+            text="Version 1.4",
+            font=self.font_label,
+            fg=COLOR_TEXT_MUTED,
+            bg=COLOR_SURFACE
+        )
+
+        version.pack(
+            pady=(2, 0)
+        )
+
+        comments = tk.Label(
+            body,
+            text="Part of the BcalcOS Project",
+            font=self.font_label,
+            fg=COLOR_TEXT_MUTED,
+            bg=COLOR_SURFACE
+        )
+
+        comments.pack(
+            pady=(2, 0)
+        )
+
+        close_button = tk.Button(
+            body,
+            text="Close",
+            command=about.destroy,
+            font=self.font_button,
+            fg=COLOR_WHITE,
+            bg=COLOR_PRIMARY,
+            activeforeground=COLOR_WHITE,
+            activebackground=COLOR_PRIMARY_DARK,
+            relief="flat",
+            bd=0,
+            padx=16,
+            pady=7,
+            cursor="hand2"
+        )
+
+        close_button.pack(
+            pady=(18, 0)
+        )
+
+        about.bind(
+            "<Escape>",
+            lambda event: about.destroy()
+        )
+
+        about.protocol(
+            "WM_DELETE_WINDOW",
+            about.destroy
+        )
+
+        about.update_idletasks()
+
+        x = self.root.winfo_rootx() + (self.root.winfo_width() - about.winfo_width()) // 2
+        y = self.root.winfo_rooty() + (self.root.winfo_height() - about.winfo_height()) // 2
+
+        about.geometry(f"+{x}+{y}")
+
+        about.grab_set()
 
 
     # --------------------------------------------------------

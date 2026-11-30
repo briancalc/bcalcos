@@ -1,3 +1,10 @@
+bcalcos-base (1.4-4) bobwhite; urgency=medium
+
+  * add Quail Snap to Welcome Center
+
+ -- BcalcOS Linux <bcalcos@bcalcos.org>  Mon, 30 Nov 2026 00:00:00 +0000
+
+
 bcalcos-base (1.4-3) bobwhite; urgency=medium
 
   * postinstall change

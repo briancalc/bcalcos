@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Application status detection for the BcalcOS Welcome Center.
-v1.5
+v1.5.5
 This module is imported by bcalcos_welcome.py; it is not a standalone program.
 """
 
@@ -67,6 +67,7 @@ PACKAGE_MAP = {
     "Quail Calc": "bcalcos-base",  # Executable is shipped by bcalcos-base.
     "Quail Converter": "bcalcos-extra",  # Executable is shipped by bcalcos-extra.
     "Quail Reminder": "bcalcos-base",  # Executable is shipped by bcalcos-base.
+    "Quail Snap": "bcalcos-extra",  # Executable is shipped by bcalcos-extra.
 
     # Development
     "Geany": "geany",
@@ -90,6 +91,7 @@ NOT_REMOVABLE = frozenset({
     "Quail System",
     "Quail Scan",
     "Quail Crypt",
+    "Quail Snap",
 })
 
 

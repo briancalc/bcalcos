@@ -1,3 +1,11 @@
+bcalcos-extra (1.4-5) bobwhite; urgency=medium
+
+  * continue work on Quail Snap
+  * add help menu to Quail System and Quail Converter
+
+ -- BcalcOS Linux <bcalcos@bcalcos.org>  Mon, 30 Nov 2026 00:00:00 +0000
+
+
 bcalcos-extra (1.4-4) bobwhite; urgency=medium
 
   * change to Quail Crypt
