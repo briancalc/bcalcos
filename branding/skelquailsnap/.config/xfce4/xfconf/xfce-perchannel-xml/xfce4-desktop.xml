@@ -1,0 +1,347 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<channel name="xfce4-desktop" version="1.0">
+  <property name="desktop-icons" type="empty">
+    <property name="style" type="empty"/>
+    <property name="file-icons" type="empty">
+      <property name="show-home" type="bool" value="false"/>
+      <property name="show-filesystem" type="empty"/>
+      <property name="show-removable" type="empty"/>
+      <property name="show-trash" type="bool" value="false"/>
+    </property>
+    <property name="icon-size" type="uint" value="64"/>
+    <property name="tooltip-size" type="double" value="44"/>
+    <property name="use-custom-font-size" type="bool" value="true"/>
+    <property name="font-size" type="double" value="9"/>
+  </property>
+  <property name="backdrop" type="empty">
+    <property name="screen0" type="empty">
+      <property name="monitor0" type="empty">
+        <property name="image-path" type="string" value="/usr/share/bcalcosbrand/deskwall/quail-abstract-rolling-fields.png"/>
+        <property name="image-style" type="int" value="3"/>
+        <property name="image-show" type="bool" value="true"/>
+        <property name="last-image" type="string" value="/usr/share/bcalcosbrand/deskwall/quail-abstract-rolling-fields.png"/>
+        <property name="rgba1" type="array">
+          <value type="double" value="0"/>
+          <value type="double" value="0"/>
+          <value type="double" value="0"/>
+          <value type="double" value="1"/>
+        </property>
+        <property name="rgba2" type="array">
+          <value type="double" value="0"/>
+          <value type="double" value="0"/>
+          <value type="double" value="0"/>
+          <value type="double" value="1"/>
+        </property>
+      </property>
+      <property name="monitorVirtual-1" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="image-path" type="string" value="/usr/share/bcalcosbrand/deskwall/quail-abstract-rolling-fields.png"/>
+          <property name="image-style" type="int" value="3"/>
+          <property name="image-show" type="bool" value="true"/>
+          <property name="last-image" type="string" value="/usr/share/bcalcosbrand/deskwall/quail-abstract-rolling-fields.png"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="1"/>
+          </property>
+          <property name="rgba2" type="array">
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="1"/>
+          </property>
+        </property>
+      </property>
+      <property name="monitoreDP-1" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="image-path" type="string" value="/usr/share/bcalcosbrand/deskwall/quail-abstract-rolling-fields.png"/>
+          <property name="image-style" type="int" value="3"/>
+          <property name="image-show" type="bool" value="true"/>
+          <property name="last-image" type="string" value="/usr/share/bcalcosbrand/deskwall/quail-abstract-rolling-fields.png"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="1"/>
+          </property>
+          <property name="rgba2" type="array">
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="1"/>
+          </property>
+        </property>
+      </property>
+      <property name="monitorDVI-I-1" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="image-path" type="string" value="/usr/share/bcalcosbrand/deskwall/quail-abstract-rolling-fields.png"/>
+          <property name="image-style" type="int" value="3"/>
+          <property name="image-show" type="bool" value="true"/>
+          <property name="last-image" type="string" value="/usr/share/bcalcosbrand/deskwall/quail-abstract-rolling-fields.png"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="1"/>
+          </property>
+          <property name="rgba2" type="array">
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="1"/>
+          </property>
+        </property>
+      </property>
+      <property name="monitorVGA-1" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="image-path" type="string" value="/usr/share/bcalcosbrand/deskwall/quail-abstract-rolling-fields.png"/>
+          <property name="image-style" type="int" value="3"/>
+          <property name="image-show" type="bool" value="true"/>
+          <property name="last-image" type="string" value="/usr/share/bcalcosbrand/deskwall/quail-abstract-rolling-fields.png"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="1"/>
+          </property>
+          <property name="rgba2" type="array">
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="1"/>
+          </property>
+        </property>
+      </property>
+      <property name="monitorHDMI-A-0" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="image-path" type="string" value="/usr/share/bcalcosbrand/deskwall/quail-abstract-rolling-fields.png"/>
+          <property name="image-style" type="int" value="3"/>
+          <property name="image-show" type="bool" value="true"/>
+          <property name="last-image" type="string" value="/usr/share/bcalcosbrand/deskwall/quail-abstract-rolling-fields.png"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="1"/>
+          </property>
+          <property name="rgba2" type="array">
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="1"/>
+          </property>
+        </property>
+      </property>
+      <property name="monitorHDMI-A-1" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="image-path" type="string" value="/usr/share/bcalcosbrand/deskwall/quail-abstract-rolling-fields.png"/>
+          <property name="image-style" type="int" value="3"/>
+          <property name="image-show" type="bool" value="true"/>
+          <property name="last-image" type="string" value="/usr/share/bcalcosbrand/deskwall/quail-abstract-rolling-fields.png"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="1"/>
+          </property>
+          <property name="rgba2" type="array">
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="1"/>
+          </property>
+        </property>
+      </property>
+      <property name="monitorHDMI-A-2" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="image-path" type="string" value="/usr/share/bcalcosbrand/deskwall/quail-abstract-rolling-fields.png"/>
+          <property name="image-style" type="int" value="3"/>
+          <property name="image-show" type="bool" value="true"/>
+          <property name="last-image" type="string" value="/usr/share/bcalcosbrand/deskwall/quail-abstract-rolling-fields.png"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="1"/>
+          </property>
+          <property name="rgba2" type="array">
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="1"/>
+          </property>
+        </property>
+      </property>
+      <property name="monitorDisplayPort-0" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="image-path" type="string" value="/usr/share/bcalcosbrand/deskwall/quail-abstract-rolling-fields.png"/>
+          <property name="image-style" type="int" value="3"/>
+          <property name="image-show" type="bool" value="true"/>
+          <property name="last-image" type="string" value="/usr/share/bcalcosbrand/deskwall/quail-abstract-rolling-fields.png"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="1"/>
+          </property>
+          <property name="rgba2" type="array">
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="1"/>
+          </property>
+        </property>
+      </property>
+      <property name="monitorDP-1" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="image-path" type="string" value="/usr/share/bcalcosbrand/deskwall/quail-abstract-rolling-fields.png"/>
+          <property name="image-style" type="int" value="3"/>
+          <property name="image-show" type="bool" value="true"/>
+          <property name="last-image" type="string" value="/usr/share/bcalcosbrand/deskwall/quail-abstract-rolling-fields.png"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="1"/>
+          </property>
+          <property name="rgba2" type="array">
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="1"/>
+          </property>
+        </property>
+      </property>
+      <property name="monitorDP-2" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="image-path" type="string" value="/usr/share/bcalcosbrand/deskwall/quail-abstract-rolling-fields.png"/>
+          <property name="image-style" type="int" value="3"/>
+          <property name="image-show" type="bool" value="true"/>
+          <property name="last-image" type="string" value="/usr/share/bcalcosbrand/deskwall/quail-abstract-rolling-fields.png"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="1"/>
+          </property>
+          <property name="rgba2" type="array">
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="1"/>
+          </property>
+        </property>
+      </property>
+      <property name="monitorDisplayPort-1" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="image-path" type="string" value="/usr/share/bcalcosbrand/deskwall/quail-abstract-rolling-fields.png"/>
+          <property name="image-style" type="int" value="3"/>
+          <property name="image-show" type="bool" value="true"/>
+          <property name="last-image" type="string" value="/usr/share/bcalcosbrand/deskwall/quail-abstract-rolling-fields.png"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="1"/>
+          </property>
+          <property name="rgba2" type="array">
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="1"/>
+          </property>
+        </property>
+      </property>
+      <property name="monitorDisplayPort-2" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="image-path" type="string" value="/usr/share/bcalcosbrand/deskwall/quail-abstract-rolling-fields.png"/>
+          <property name="image-style" type="int" value="3"/>
+          <property name="image-show" type="bool" value="true"/>
+          <property name="last-image" type="string" value="/usr/share/bcalcosbrand/deskwall/quail-abstract-rolling-fields.png"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="1"/>
+          </property>
+          <property name="rgba2" type="array">
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="1"/>
+          </property>
+        </property>
+      </property>
+      <property name="monitorDVI-D-1" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="image-path" type="string" value="/usr/share/bcalcosbrand/deskwall/quail-abstract-rolling-fields.png"/>
+          <property name="image-style" type="int" value="3"/>
+          <property name="image-show" type="bool" value="true"/>
+          <property name="last-image" type="string" value="/usr/share/bcalcosbrand/deskwall/quail-abstract-rolling-fields.png"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="1"/>
+          </property>
+          <property name="rgba2" type="array">
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="1"/>
+          </property>
+        </property>
+      </property>
+      <property name="monitorDVI-I-0" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="image-path" type="string" value="/usr/share/bcalcosbrand/deskwall/quail-abstract-rolling-fields.png"/>
+          <property name="image-style" type="int" value="3"/>
+          <property name="image-show" type="bool" value="true"/>
+          <property name="last-image" type="string" value="/usr/share/bcalcosbrand/deskwall/quail-abstract-rolling-fields.png"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="1"/>
+          </property>
+          <property name="rgba2" type="array">
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="1"/>
+          </property>
+        </property>
+      </property>
+      <property name="monitorHDMI-A-3" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="image-path" type="string" value="/usr/share/bcalcosbrand/deskwall/quail-abstract-rolling-fields.png"/>
+          <property name="image-style" type="int" value="3"/>
+          <property name="image-show" type="bool" value="true"/>
+          <property name="last-image" type="string" value="/usr/share/bcalcosbrand/deskwall/quail-abstract-rolling-fields.png"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="1"/>
+          </property>
+          <property name="rgba2" type="array">
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="0"/>
+            <value type="double" value="1"/>
+          </property>
+        </property>
+      </property>
+    </property>
+  </property>
+  <property name="desktop-menu" type="empty">
+    <property name="show" type="empty"/>
+  </property>
+  <property name="last-settings-migration-version" type="uint" value="1"/>
+  <property name="last" type="empty">
+    <property name="window-width" type="int" value="943"/>
+    <property name="window-height" type="int" value="680"/>
+  </property>
+</channel>
