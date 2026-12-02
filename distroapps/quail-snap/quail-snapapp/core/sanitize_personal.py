@@ -1,4 +1,5 @@
 import hashlib
+import json
 import os
 import re
 import stat
@@ -49,6 +50,12 @@ KEYRING_DIR_REL = os.path.join(".local", "share", "keyrings")
 # capture and preservation verification on a live desktop; exclude only this
 # exact directory from the exact manifest comparison.
 GVFS_METADATA_DIR_REL = os.path.join(".local", "share", "gvfs-metadata")
+# Top-level home directories that legitimate live-desktop activity mutates
+# constantly; excluded from the preservation manifest comparison (both sides)
+# so a running browser/desktop cannot invalidate an otherwise correct capture.
+VOLATILE_HOME_DIRS = (".cache",)
+CAPTURE_REFERENCE_NAME = ".quail-snap-capture-reference.json"
+CAPTURE_REFERENCE_VERSION = 1
 
 
 class SanitizePersonalError(Exception):
@@ -347,105 +354,195 @@ def _tree_manifest(root, capture_dev=None):
 
     return out
 
-def _mirror_file(host_root, rootfs, workspace, rel):
+def _norm_manifest(man):
+    return {k: tuple(v) for k, v in man.items()}
+
+
+def _host_file_entry(host_root, rel):
     host_path = os.path.join(host_root, rel)
-    staged_path = _safe_path(rootfs, workspace, "/" + rel, allow_symlink_leaf=True)
-    host_exists = os.path.lexists(host_path)
-    staged_exists = os.path.lexists(staged_path)
-    if host_exists and not staged_exists:
-        raise SanitizePersonalError("staged /%s missing but present on host" % rel)
-    if staged_exists and not host_exists:
-        raise SanitizePersonalError("staged /%s present but absent on host" % rel)
-    if not host_exists:
-        return
+    if not os.path.lexists(host_path):
+        return None
     hst = os.lstat(host_path)
-    sst = os.lstat(staged_path)
-    if stat.S_ISLNK(hst.st_mode) or stat.S_ISLNK(sst.st_mode):
-        if not (stat.S_ISLNK(hst.st_mode) and stat.S_ISLNK(sst.st_mode)):
-            raise SanitizePersonalError("staged /%s type mismatch vs host (symlink)" % rel)
-        if os.readlink(host_path) != os.readlink(staged_path):
-            raise SanitizePersonalError("staged /%s symlink target differs from host" % rel)
-        return
-    if stat.S_ISDIR(hst.st_mode) or stat.S_ISDIR(sst.st_mode):
-        raise SanitizePersonalError("staged /%s type mismatch vs host (directory)" % rel)
-    if not stat.S_ISREG(hst.st_mode) or not stat.S_ISREG(sst.st_mode):
-        raise SanitizePersonalError("staged /%s type mismatch vs host (non-regular)" % rel)
-    if sha256_file(host_path) != sha256_file(staged_path):
-        raise SanitizePersonalError("staged /%s content differs from host" % rel)
-    if (hst.st_uid, hst.st_gid, stat.S_IMODE(hst.st_mode)) != \
-            (sst.st_uid, sst.st_gid, stat.S_IMODE(sst.st_mode)):
-        raise SanitizePersonalError("staged /%s metadata differs from host" % rel)
+    if stat.S_ISLNK(hst.st_mode):
+        return ["symlink", os.readlink(host_path)]
+    if not stat.S_ISREG(hst.st_mode):
+        return ["nonfile"]
+    return ["file", sha256_file(host_path), hst.st_uid, hst.st_gid,
+            stat.S_IMODE(hst.st_mode)]
 
 
-def _mirror_dir(host_root, rootfs, workspace, rel,
-                capture_dev, prefix=None):
-    host_path = os.path.join(host_root, rel)
-    staged_path = _safe_path(rootfs, workspace, "/" + rel)
-    host_exists = os.path.lexists(host_path)
+def _drop_volatile_home_entries(man):
+    return {k: v for k, v in man.items()
+            if k.split(os.sep, 1)[0] not in VOLATILE_HOME_DIRS}
+
+
+def _check_file_vs_entry(rootfs, workspace, rel, entry):
+    staged_path = _safe_path(rootfs, workspace, "/" + rel, allow_symlink_leaf=True)
     staged_exists = os.path.lexists(staged_path)
-
-    if host_exists and not staged_exists:
-        raise SanitizePersonalError(
-            "staged /%s missing but present on host" % rel)
-
-    if staged_exists and not host_exists:
-        raise SanitizePersonalError(
-            "staged /%s present but absent on host" % rel)
-
-    if not host_exists:
+    if entry is None:
+        if staged_exists:
+            raise SanitizePersonalError(
+                "staged /%s present but absent at capture time" % rel)
         return
-
-    if not (stat.S_ISDIR(os.lstat(host_path).st_mode)
-            and stat.S_ISDIR(os.lstat(staged_path).st_mode)):
+    if not staged_exists:
         raise SanitizePersonalError(
-            "staged /%s is not a directory" % rel)
+            "staged /%s missing (present at capture time)" % rel)
+    sst = os.lstat(staged_path)
+    kind = entry[0]
+    if kind == "symlink":
+        if not stat.S_ISLNK(sst.st_mode) or os.readlink(staged_path) != entry[1]:
+            raise SanitizePersonalError(
+                "staged /%s symlink differs from capture-time host" % rel)
+        return
+    if kind == "nonfile":
+        raise SanitizePersonalError(
+            "host /%s was not a regular file at capture time" % rel)
+    if stat.S_ISLNK(sst.st_mode) or not stat.S_ISREG(sst.st_mode):
+        raise SanitizePersonalError("staged /%s is not a regular file: %s"
+                                    % (rel, staged_path))
+    if sha256_file(staged_path) != entry[1]:
+        raise SanitizePersonalError(
+            "staged /%s content differs from capture-time host" % rel)
+    if [sst.st_uid, sst.st_gid, stat.S_IMODE(sst.st_mode)] != list(entry[2:5]):
+        raise SanitizePersonalError(
+            "staged /%s metadata differs from capture-time host" % rel)
 
-    # Host traversal follows the original capture-source boundary.
-    hman = _tree_manifest(host_path, capture_dev=capture_dev)
 
-    # Staged traversal is independent of the host filesystem device.
+def _check_dir_vs_manifest(rootfs, workspace, rel, ref_man, prefix=None):
+    staged_path = _safe_path(rootfs, workspace, "/" + rel)
+    if ref_man is None:
+        if os.path.lexists(staged_path):
+            raise SanitizePersonalError(
+                "staged /%s present but absent at capture time" % rel)
+        return
+    if not os.path.lexists(staged_path) or os.path.islink(staged_path) \
+            or not os.path.isdir(staged_path):
+        raise SanitizePersonalError(
+            "staged /%s missing or not a real directory (present at capture time)"
+            % rel)
     sman = _tree_manifest(staged_path)
-
+    hman = ref_man
     if prefix is not None:
-        hman = {
-            k: v for k, v in hman.items()
-            if os.path.basename(k).startswith(prefix)
-        }
-        sman = {
-            k: v for k, v in sman.items()
-            if os.path.basename(k).startswith(prefix)
-        }
-
+        hman = {k: v for k, v in hman.items()
+                if os.path.basename(k).startswith(prefix)}
+        sman = {k: v for k, v in sman.items()
+                if os.path.basename(k).startswith(prefix)}
     if hman != sman:
-        only_host = sorted(set(hman) - set(sman))
+        only_ref = sorted(set(hman) - set(sman))
         only_staged = sorted(set(sman) - set(hman))
-        differing = sorted(
-            k for k in set(hman) & set(sman)
-            if hman[k] != sman[k]
-        )
-
+        differing = sorted(k for k in set(hman) & set(sman) if hman[k] != sman[k])
         raise SanitizePersonalError(
-            "staged /%s differs from host (missing=%s, extra=%s, differing=%s)"
-            % (rel, only_host, only_staged, differing))
+            "staged /%s differs from capture-time host (missing=%s, extra=%s, "
+            "differing=%s)" % (rel, only_ref, only_staged, differing))
+
+
+def snapshot_capture_reference(workspace, creator, host_root="/"):
+    rootfs = _validate_rootfs(workspace)
+    if not creator or "\x00" in creator or "/" in creator or creator in (".", ".."):
+        raise SanitizePersonalError(
+            "unsafe creator name for reference snapshot: %r" % creator)
+    host_root = os.path.abspath(host_root)
+    capture_dev = os.lstat(host_root).st_dev
+    staged_home = _safe_path(rootfs, workspace, "/home/" + creator)
+    if not os.path.lexists(staged_home) or os.path.islink(staged_home) \
+            or not os.path.isdir(staged_home):
+        raise SanitizePersonalError(
+            "staged creator home missing for reference snapshot: " + staged_home)
+    hst = os.lstat(staged_home)
+    reference = {
+        "version": CAPTURE_REFERENCE_VERSION,
+        "creator": creator,
+        "home_manifest": _tree_manifest(staged_home),
+        "home_root_stat": [hst.st_uid, hst.st_gid, stat.S_IMODE(hst.st_mode),
+                           hst.st_mtime],
+        "mirror_files": {},
+        "mirror_dirs": {},
+        "account_files": {},
+        "sudoers_d": None,
+        "log_present": os.path.lexists(os.path.join(host_root, LOG_DIR)),
+    }
+    for rel in IDENTITY_FILES + FSCK_MARKERS + GRUB_GENERATED_FILES:
+        reference["mirror_files"][rel] = _host_file_entry(host_root, rel)
+    for rel in NETWORK_CREDENTIAL_DIRS + (SSH_DIR, ROOT_HOME):
+        host_path = os.path.join(host_root, rel)
+        if not os.path.lexists(host_path):
+            reference["mirror_dirs"][rel] = None
+        else:
+            reference["mirror_dirs"][rel] = _tree_manifest(host_path,
+                                                          capture_dev=capture_dev)
+    for rel in ACCOUNT_FILES + ACCOUNT_BACKUP_FILES + (SUDOERS_FILE,) + SUBID_FILES:
+        host_path = os.path.join(host_root, rel)
+        if not os.path.lexists(host_path):
+            reference["account_files"][rel] = None
+        elif not os.path.isfile(host_path):
+            reference["account_files"][rel] = ["nonfile"]
+        else:
+            reference["account_files"][rel] = _read_text(host_path)
+    host_d = os.path.join(host_root, SUDOERS_D_DIR)
+    if not os.path.lexists(host_d):
+        reference["sudoers_d"] = None
+    elif not os.path.isdir(host_d) or os.path.islink(host_d):
+        reference["sudoers_d"] = ["nonfile"]
+    else:
+        entries = {}
+        for name in sorted(os.listdir(host_d)):
+            hp = os.path.join(host_d, name)
+            if os.path.islink(hp) or not os.path.isfile(hp):
+                raise SanitizePersonalError(
+                    "host /%s/%s is not a regular file" % (SUDOERS_D_DIR, name))
+            entries[name] = _read_text(hp)
+        reference["sudoers_d"] = entries
+    dest = os.path.join(workspace.path, CAPTURE_REFERENCE_NAME)
+    if not workspace.contains(dest):
+        raise SanitizePersonalError("capture reference outside workspace: " + dest)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(dest, flags, 0o600)
+    with os.fdopen(fd, "w") as fh:
+        json.dump(reference, fh)
+    return dest
+
+
+def _load_capture_reference(workspace):
+    _validate_rootfs(workspace)
+    path = os.path.join(workspace.path, CAPTURE_REFERENCE_NAME)
+    if os.path.islink(path) or not os.path.isfile(path):
+        raise SanitizePersonalError("capture reference missing: " + path)
+    if not workspace.contains(path):
+        raise SanitizePersonalError("capture reference outside workspace: " + path)
+    with open(path, "r") as fh:
+        ref = json.load(fh)
+    if not isinstance(ref, dict) or ref.get("version") != CAPTURE_REFERENCE_VERSION:
+        raise SanitizePersonalError("capture reference has an unsupported format")
+    if not isinstance(ref.get("creator"), str):
+        raise SanitizePersonalError("capture reference has no creator")
+    ref["home_manifest"] = _norm_manifest(ref["home_manifest"])
+    for rel, man in ref["mirror_dirs"].items():
+        if man is not None:
+            ref["mirror_dirs"][rel] = _norm_manifest(man)
+    return ref
+
+def _parse_passwd_text(text):
+    accounts = {}
+    for lineno, line in enumerate(text.splitlines(), 1):
+        fields = line.split(":")
+        if len(fields) != 7 or not fields[0]:
+            raise SanitizePersonalError("malformed /etc/passwd line %d "
+                                        "(contents withheld)" % lineno)
+        uid_text = fields[2]
+        if not uid_text or not all(c in "0123456789" for c in uid_text):
+            raise SanitizePersonalError("malformed uid in /etc/passwd line %d "
+                                        "(contents withheld)" % lineno)
+        gid_text = fields[3]
+        if not gid_text or not all(c in "0123456789" for c in gid_text):
+            raise SanitizePersonalError("malformed gid in /etc/passwd line %d "
+                                        "(contents withheld)" % lineno)
+        accounts[fields[0]] = (int(uid_text), int(gid_text), fields[5])
+    return accounts
+
 
 def _parse_passwd(path):
-    accounts = {}
     with open(path, "r") as fh:
-        for lineno, line in enumerate(fh, 1):
-            fields = line.rstrip("\n").split(":")
-            if len(fields) != 7 or not fields[0]:
-                raise SanitizePersonalError("malformed staged /etc/passwd line %d "
-                                            "(contents withheld)" % lineno)
-            uid_text = fields[2]
-            if not uid_text or not all(c in "0123456789" for c in uid_text):
-                raise SanitizePersonalError("malformed uid in staged /etc/passwd line %d "
-                                            "(contents withheld)" % lineno)
-            gid_text = fields[3]
-            if not gid_text or not all(c in "0123456789" for c in gid_text):
-                raise SanitizePersonalError("malformed gid in staged /etc/passwd line %d "
-                                            "(contents withheld)" % lineno)
-            accounts[fields[0]] = (int(uid_text), int(gid_text), fields[5])
-    return accounts
+        return _parse_passwd_text(fh.read())
 
 
 def _assert_removals_done(rootfs, workspace):
@@ -505,8 +602,6 @@ def _read_text(path):
             return fh.read()
     except (OSError, UnicodeDecodeError) as exc:
         raise SanitizePersonalError("cannot read %s: %s" % (path, exc))
-
-
 # Password verification uses the system mkpasswd (the same utility Part 1
 # uses for yescrypt hash generation). core/preflight.py REQUIRED_BINARIES
 # already guarantees it is installed before any build runs; verification
@@ -859,37 +954,35 @@ def _filter_home_manifest(man, drop_keyrings=False, drop_launchers=False,
     return out
 
 
-def _verify_home_contents(host_root, rootfs, workspace, capture_dev, host_home,
-                          live_home):
-    host_path = os.path.join(host_root, host_home.lstrip("/"))
+def _verify_home_contents_ref(rootfs, workspace, ref, live_home):
     staged_path = _safe_path(rootfs, workspace, live_home)
-    if not os.path.isdir(host_path):
-        return
-    hst = os.lstat(host_path)
+    if not os.path.lexists(staged_path) or os.path.islink(staged_path) \
+            or not os.path.isdir(staged_path):
+        raise SanitizePersonalError(
+            "normalized home missing or not a real directory: " + staged_path)
     sst = os.lstat(staged_path)
-    if (hst.st_uid, hst.st_gid, stat.S_IMODE(hst.st_mode)) != \
-            (sst.st_uid, sst.st_gid, stat.S_IMODE(sst.st_mode)):
+    uid, gid, mode, mtime = ref["home_root_stat"]
+    if (sst.st_uid, sst.st_gid, stat.S_IMODE(sst.st_mode)) != (uid, gid, mode):
         raise SanitizePersonalError(
-            "staged %s root uid/gid/mode differs from host %s" % (live_home, host_home))
-    hman_raw = _tree_manifest(host_path, capture_dev=os.lstat(host_path).st_dev)
-    # A Desktop directory created by Quail Snap legitimately changes the home
-    # root's mtime; otherwise the preserved timestamp must match exactly.
-    if "Desktop" in hman_raw and hst.st_mtime != sst.st_mtime:
-        raise SanitizePersonalError(
-            "staged %s root mtime differs from host %s" % (live_home, host_home))
-    hman = _filter_home_manifest(hman_raw, drop_keyrings=True, drop_launchers=True,
+            "staged %s root uid/gid/mode differs from capture-time reference"
+            % live_home)
+    hman = _filter_home_manifest(_drop_volatile_home_entries(ref["home_manifest"]),
+                                 drop_keyrings=True, drop_launchers=True,
                                  drop_gvfs_metadata=True)
-    sman = _filter_home_manifest(_tree_manifest(staged_path), drop_launchers=True,
-                                 drop_gvfs_metadata=True)
+    sman = _filter_home_manifest(_drop_volatile_home_entries(_tree_manifest(staged_path)),
+                                 drop_launchers=True, drop_gvfs_metadata=True)
     if "Desktop" not in hman:
         sman.pop("Desktop", None)
+    elif sst.st_mtime != mtime:
+        raise SanitizePersonalError(
+            "staged %s root mtime differs from capture-time reference" % live_home)
     if hman != sman:
-        only_host = sorted(set(hman) - set(sman))
+        only_ref = sorted(set(hman) - set(sman))
         only_staged = sorted(set(sman) - set(hman))
         differing = sorted(k for k in set(hman) & set(sman) if hman[k] != sman[k])
         raise SanitizePersonalError(
-            "staged %s differs from host %s (missing=%s, extra=%s, differing=%s)"
-            % (live_home, host_home, only_host, only_staged, differing))
+            "staged %s differs from capture-time reference (missing=%s, extra=%s, "
+            "differing=%s)" % (live_home, only_ref, only_staged, differing))
 
 
 def _mask_live_hash(lines, name):
@@ -902,8 +995,12 @@ def _mask_live_hash(lines, name):
     return out
 
 
-def _expected_account_lines(host_root, rel, creator, rename_gid, rename_group):
-    lines = _read_lines(os.path.join(host_root, rel))
+def _expected_account_lines_ref(acct, rel, creator, rename_gid, rename_group):
+    text = acct.get(rel)
+    if not isinstance(text, str):
+        raise SanitizePersonalError(
+            "capture reference has no usable host /%s content" % rel)
+    lines = text.splitlines()
     if rel == "etc/passwd":
         return xf_passwd_lines(lines, creator, LIVE_USER, LIVE_HOME)
     if rel == "etc/shadow":
@@ -915,18 +1012,24 @@ def _expected_account_lines(host_root, rel, creator, rename_gid, rename_group):
     raise SanitizePersonalError("unexpected account file: " + rel)
 
 
-def _verify_account_transform(host_root, rootfs, workspace, creator):
-    host_passwd = os.path.join(host_root, "etc", "passwd")
-    if not os.path.isfile(host_passwd):
-        raise SanitizePersonalError("host /etc/passwd missing or not a regular file: "
-                                    + host_passwd)
-    host_accounts = _parse_passwd(host_passwd)
+def _verify_account_transform_ref(rootfs, workspace, creator, ref):
+    acct = ref["account_files"]
+    host_passwd = acct.get("etc/passwd")
+    if not isinstance(host_passwd, str):
+        raise SanitizePersonalError(
+            "capture reference has no usable host /etc/passwd content")
+    host_accounts = _parse_passwd_text(host_passwd)
     if creator not in host_accounts:
-        raise SanitizePersonalError("creator %r missing from host /etc/passwd" % creator)
+        raise SanitizePersonalError("creator %r missing from captured /etc/passwd"
+                                    % creator)
     uid, gid, host_home = host_accounts[creator]
 
+    group_text = acct.get("etc/group")
+    if not isinstance(group_text, str):
+        raise SanitizePersonalError(
+            "capture reference has no usable host /etc/group content")
     gid_name = None
-    for ln in _read_lines(os.path.join(host_root, "etc", "group")):
+    for ln in group_text.splitlines():
         f = ln.split(":")
         if len(f) >= 3 and f[2] == str(gid):
             gid_name = f[0]
@@ -935,16 +1038,18 @@ def _verify_account_transform(host_root, rootfs, workspace, creator):
     rename_gid = gid if rename_group else None
 
     for rel in ACCOUNT_FILES:
-        host_path = os.path.join(host_root, rel)
+        host_entry = acct.get(rel)
         staged_path = _safe_path(rootfs, workspace, "/" + rel)
-        if not os.path.isfile(host_path):
+        if not isinstance(host_entry, str):
             if os.path.lexists(staged_path):
-                raise SanitizePersonalError("staged /%s present but absent on host" % rel)
+                raise SanitizePersonalError(
+                    "staged /%s present but absent at capture time" % rel)
             continue
         if not os.path.isfile(staged_path):
-            raise SanitizePersonalError("staged /%s missing (host has it)" % rel)
-        expected = _expected_account_lines(host_root, rel, creator, rename_gid,
-                                           rename_group)
+            raise SanitizePersonalError(
+                "staged /%s missing (present at capture time)" % rel)
+        expected = _expected_account_lines_ref(acct, rel, creator, rename_gid,
+                                               rename_group)
         actual = _read_lines(staged_path)
         if rel == "etc/shadow":
             expected = _mask_live_hash(expected, LIVE_USER)
@@ -979,21 +1084,23 @@ def _verify_account_transform(host_root, rootfs, workspace, creator):
                                     "published live password" % LIVE_USER)
 
     for rel in (SUDOERS_FILE,) + SUBID_FILES:
-        host_path = os.path.join(host_root, rel)
+        host_entry = acct.get(rel)
         staged_path = _safe_path(rootfs, workspace, "/" + rel)
-        if not os.path.lexists(host_path):
+        if not isinstance(host_entry, str):
             if os.path.lexists(staged_path):
-                raise SanitizePersonalError("staged /%s present but absent on host" % rel)
+                raise SanitizePersonalError(
+                    "staged /%s present but absent at capture time" % rel)
             continue
-        if not os.path.isfile(host_path) or not os.path.isfile(staged_path):
-            raise SanitizePersonalError("staged /%s missing or not a regular file" % rel)
+        if not os.path.isfile(staged_path):
+            raise SanitizePersonalError(
+                "staged /%s missing (present at capture time)" % rel)
         if rel == SUDOERS_FILE:
-            expected = xf_sudoers_text(_read_text(host_path), creator, LIVE_USER)
+            expected = xf_sudoers_text(host_entry, creator, LIVE_USER)
             if _read_text(staged_path) != expected:
                 raise SanitizePersonalError(
                     "staged /etc/sudoers does not match the expected normalized content")
         else:
-            expected = xf_subid_lines(_read_lines(host_path), creator, LIVE_USER)
+            expected = xf_subid_lines(host_entry.splitlines(), creator, LIVE_USER)
             if _read_lines(staged_path) != expected:
                 raise SanitizePersonalError(
                     "staged /%s does not match the expected normalized content" % rel)
@@ -1004,22 +1111,16 @@ def _verify_account_transform(host_root, rootfs, workspace, creator):
             raise SanitizePersonalError("staged /%s still present; backups must be removed"
                                         % rel)
 
-    host_d = os.path.join(host_root, SUDOERS_D_DIR)
+    host_d = ref["sudoers_d"]
     staged_d = _safe_path(rootfs, workspace, "/" + SUDOERS_D_DIR)
-    if os.path.lexists(host_d):
-        if os.path.islink(host_d) or not os.path.isdir(host_d):
-            raise SanitizePersonalError("host /%s is not a real directory" % SUDOERS_D_DIR)
+    if isinstance(host_d, dict):
         if os.path.islink(staged_d) or not os.path.isdir(staged_d):
             raise SanitizePersonalError("staged /%s missing or not a real directory"
                                         % SUDOERS_D_DIR)
         expected = {}
-        for name in sorted(os.listdir(host_d)):
-            hp = os.path.join(host_d, name)
-            if os.path.islink(hp) or not os.path.isfile(hp):
-                raise SanitizePersonalError("host /%s/%s is not a regular file"
-                                            % (SUDOERS_D_DIR, name))
+        for name, text in host_d.items():
             mapped = LIVE_USER if name == creator else name
-            expected[mapped] = xf_sudoers_text(_read_text(hp), creator, LIVE_USER)
+            expected[mapped] = xf_sudoers_text(text, creator, LIVE_USER)
         actual = {}
         for name in sorted(os.listdir(staged_d)):
             sdp = os.path.join(staged_d, name)
@@ -1035,8 +1136,12 @@ def _verify_account_transform(host_root, rootfs, workspace, creator):
                    sorted(set(actual) - set(expected)),
                    sorted(k for k in set(actual) & set(expected)
                           if actual[k] != expected[k])))
-    elif os.path.lexists(staged_d):
-        raise SanitizePersonalError("staged /%s present but absent on host"
+    elif host_d is None:
+        if os.path.lexists(staged_d):
+            raise SanitizePersonalError("staged /%s present but absent at capture time"
+                                        % SUDOERS_D_DIR)
+    else:
+        raise SanitizePersonalError("host /%s was not a directory at capture time"
                                     % SUDOERS_D_DIR)
 
     return {"uid": uid, "gid": gid, "host_home": host_home}
@@ -1044,49 +1149,36 @@ def _verify_account_transform(host_root, rootfs, workspace, creator):
 
 def verify_preservation(workspace, creator, host_root="/"):
     rootfs = _validate_rootfs(workspace)
-
-    # This must remain aligned with capture_personal.capture_root(),
-    # whose production source defaults to "/".
-    # Sample the original capture-source device exactly once.
-    try:
-        capture_source_st = os.lstat(host_root)
-    except OSError as exc:
+    ref = _load_capture_reference(workspace)
+    if ref["creator"] != creator:
         raise SanitizePersonalError(
-            "cannot stat capture source %s: %s" % (host_root, exc))
-
-    if (stat.S_ISLNK(capture_source_st.st_mode)
-            or not stat.S_ISDIR(capture_source_st.st_mode)):
-        raise SanitizePersonalError(
-            "capture source is not a directory: %s" % host_root)
-
-    capture_dev = capture_source_st.st_dev
+            "capture reference creator %r does not match requested creator %r"
+            % (ref["creator"], creator))
 
     for rel in IDENTITY_FILES + FSCK_MARKERS + GRUB_GENERATED_FILES:
-        _mirror_file(host_root, rootfs, workspace, rel)
+        _check_file_vs_entry(rootfs, workspace, rel, ref["mirror_files"].get(rel))
 
-    acct = _verify_account_transform(host_root, rootfs, workspace, creator)
+    acct = _verify_account_transform_ref(rootfs, workspace, creator, ref)
 
     for rel in NETWORK_CREDENTIAL_DIRS:
-        _mirror_dir(host_root, rootfs, workspace, rel, capture_dev)
+        _check_dir_vs_manifest(rootfs, workspace, rel, ref["mirror_dirs"].get(rel))
 
-    _mirror_dir(host_root, rootfs, workspace,
-                SSH_DIR, capture_dev, prefix=SSH_HOST_KEY_PREFIX)
+    _check_dir_vs_manifest(rootfs, workspace, SSH_DIR, ref["mirror_dirs"].get(SSH_DIR),
+                           prefix=SSH_HOST_KEY_PREFIX)
 
-    _mirror_dir(host_root, rootfs, workspace, ROOT_HOME, capture_dev)
+    _check_dir_vs_manifest(rootfs, workspace, ROOT_HOME,
+                           ref["mirror_dirs"].get(ROOT_HOME))
 
-    host_log = os.path.join(host_root, LOG_DIR)
     log_dir = _safe_path(rootfs, workspace, "/" + LOG_DIR)
-
-    if os.path.lexists(host_log):
-        if (not os.path.lexists(log_dir)
-                or not stat.S_ISDIR(os.lstat(log_dir).st_mode)):
+    if ref["log_present"]:
+        if not os.path.lexists(log_dir) or os.path.islink(log_dir) \
+                or not os.path.isdir(log_dir):
             raise SanitizePersonalError(
-                "staged /%s missing or not a directory "
-                "(host has it)" % LOG_DIR)
-
+                "staged /%s missing or not a real directory (present at capture time)"
+                % LOG_DIR)
     elif os.path.lexists(log_dir):
         raise SanitizePersonalError(
-            "staged /%s present but absent on host" % LOG_DIR)
+            "staged /%s present but absent at capture time" % LOG_DIR)
 
     passwd_path = _safe_path(rootfs, workspace, "/etc/passwd")
     accounts = _parse_passwd(passwd_path)
@@ -1097,9 +1189,10 @@ def verify_preservation(workspace, creator, host_root="/"):
 
     live_home_path = _safe_path(rootfs, workspace, LIVE_HOME)
     if (not os.path.lexists(live_home_path)
-            or not stat.S_ISDIR(os.lstat(live_home_path).st_mode)):
+            or not os.path.isdir(live_home_path)
+            or os.path.islink(live_home_path)):
         raise SanitizePersonalError(
-            "normalized home missing or not a directory: %s" % LIVE_HOME)
+            "normalized home missing or not a real directory: %s" % LIVE_HOME)
 
     if acct["host_home"]:
         if acct["host_home"] != LIVE_HOME:
@@ -1109,8 +1202,7 @@ def verify_preservation(workspace, creator, host_root="/"):
                 raise SanitizePersonalError(
                     "original home still present after normalization: %s"
                     % acct["host_home"])
-        _verify_home_contents(host_root, rootfs, workspace, capture_dev,
-                              acct["host_home"], LIVE_HOME)
+        _verify_home_contents_ref(rootfs, workspace, ref, LIVE_HOME)
 
     _assert_removals_done(rootfs, workspace)
     _assert_storage_config(rootfs, workspace)

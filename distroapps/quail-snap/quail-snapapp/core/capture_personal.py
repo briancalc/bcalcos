@@ -6,6 +6,7 @@ from core import workspace as ws
 RSYNC_FLAGS = ("-aAXH", "--numeric-ids", "--one-file-system")
 
 RSYNC_VANISHED_EXIT = 24
+RSYNC_MAX_ATTEMPTS = 3
 
 ROOT_EXCLUDED_PATHS = (
     "/proc/*",
@@ -64,14 +65,20 @@ def _home_relative_excludes(paths, home):
 
 
 def _run(cmd):
-    proc = subprocess.run(cmd, capture_output=True, text=True)
-    if proc.returncode == RSYNC_VANISHED_EXIT:
-        raise PersonalCaptureError(proc.returncode,
-                                   "source files vanished during capture; "
-                                   "snapshot may be incomplete: " + proc.stderr)
-    if proc.returncode != 0:
+    for attempt in range(1, RSYNC_MAX_ATTEMPTS + 1):
+        proc = subprocess.run(cmd, capture_output=True, text=True)
+        if proc.returncode == 0:
+            return proc
+        if proc.returncode == RSYNC_VANISHED_EXIT:
+            if attempt < RSYNC_MAX_ATTEMPTS:
+                continue
+            raise PersonalCaptureError(
+                proc.returncode,
+                "source files vanished during capture after %d attempts; "
+                "snapshot may be incomplete: %s"
+                % (RSYNC_MAX_ATTEMPTS, proc.stderr))
         raise PersonalCaptureError(proc.returncode, proc.stderr)
-    return proc
+    raise PersonalCaptureError(-1, "capture retry loop ended without a result")
 
 
 def _workspace_root(workspace_root):

@@ -1,3 +1,10 @@
+bcalcos-extra (1.4-6) bobwhite; urgency=medium
+
+  * reduce Quail Snap Personal ISO build running time
+
+ -- BcalcOS Linux <bcalcos@bcalcos.org>  Tue, 01 Dec 2026 00:00:00 +0000
+
+
 bcalcos-extra (1.4-5) bobwhite; urgency=medium
 
   * continue work on Quail Snap

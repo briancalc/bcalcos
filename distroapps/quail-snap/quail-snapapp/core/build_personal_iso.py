@@ -40,6 +40,29 @@ def _print_check(result):
     print("[%s] %s: %s" % (result.status.upper(), result.name, result.detail))
 
 
+class _StageClock:
+    def __init__(self):
+        self._start = time.monotonic()
+        self._last = self._start
+
+    def mark(self, label):
+        now = time.monotonic()
+        print("[stage] %s: +%.1fs (total %.1fs)"
+              % (label, now - self._last, now - self._start))
+        self._last = now
+
+
+def _report_size(label, path):
+    try:
+        if os.path.isfile(path) and not os.path.islink(path):
+            size = os.path.getsize(path)
+        else:
+            size = pfp._tree_size_strict(path)
+    except OSError as exc:
+        print("[size] %s: cannot measure %s: %s" % (label, path, exc))
+        return
+    print("[size] %s: %s (%d bytes): %s" % (label, pfp._fmt_size(size), size, path))
+
 def _cleanup_reason(cleanup_error):
     if cleanup_error is None:
         return "workspace retained at 0700"
@@ -169,6 +192,7 @@ def _build_iso_personal(ws_obj, output=None, modification_date=None):
 
 def build_personal(passphrase_fd, workspace_root=None, export_dir=EXPORT_DIR):
     exp.validate_passphrase_fd(passphrase_fd)
+    clock = _StageClock()
     timestamp = _build_timestamp()
     wsp.init_personal()
     report = pfp.run_preflight(workspace_root)
@@ -176,7 +200,9 @@ def build_personal(passphrase_fd, workspace_root=None, export_dir=EXPORT_DIR):
         _print_check(r)
     if not report.ok:
         raise PersonalBuildError("initial preflight failed")
+    clock.mark("preflight")
     kernel_version, kernel_ref_digest = _verify_kernel_reference()
+    clock.mark("kernel reference check")
     ws_obj = None
     lock = None
     build_error = None
@@ -185,28 +211,39 @@ def build_personal(passphrase_fd, workspace_root=None, export_dir=EXPORT_DIR):
     try:
         ws_obj, lock = wsp.create_personal_workspace(root=workspace_root)
         print("workspace:", ws_obj.path)
+        clock.mark("workspace create")
         creator_pw = homep._invoking_user()
         creator = creator_pw.pw_name
         homep.creator_home(creator_pw)
         cap.capture_root(ws_obj, export_dir, workspace_root=workspace_root)
         print("capture: root filesystem OK")
+        clock.mark("capture root")
+        _report_size("staged rootfs after root capture", _rootfs(ws_obj))
         staged_kernel = os.path.join(_rootfs(ws_obj), "boot", "vmlinuz-" + kernel_version)
         _verify_kernel_at_stage("after root capture", staged_kernel, kernel_ref_digest)
         cap.capture_home(ws_obj, export_dir, workspace_root=workspace_root,
                          creator=creator)
         print("capture: /home OK")
+        clock.mark("capture home")
+        san.snapshot_capture_reference(ws_obj, creator)
+        print("capture reference snapshot: OK")
+        clock.mark("capture reference snapshot")
         san.sanitize(ws_obj)
         print("sanitize: OK")
+        clock.mark("sanitize")
         prep = homep.prepare(ws_obj, creator=creator)
         print("home preparation: live autologin as %s" % prep.get("live_user", creator))
+        clock.mark("home preparation")
         san.verify_preservation(ws_obj, creator)
         print("preservation verification: OK")
+        clock.mark("preservation verification")
         initrd, version = initramfs.build_initramfs(ws_obj, release=kernel_version)
         initrd_check = initramfs.verify_initramfs(initrd, version)
         if not initrd_check:
             raise PersonalBuildError("initramfs verification returned an unsuccessful "
                                      "result")
         print("initramfs:", initrd, version, initrd_check)
+        clock.mark("initramfs build + verify")
         initramfs.assert_no_mounts_under(ws_obj)
         print("mount-free staging tree: OK")
         space = pfp.check_space_after_capture(_rootfs(ws_obj), workspace_root)
@@ -214,17 +251,22 @@ def build_personal(passphrase_fd, workspace_root=None, export_dir=EXPORT_DIR):
         if space.status == pfp.FAIL:
             raise PersonalBuildError("post-capture disk-space check failed: "
                                      + space.detail)
-        squashfs.build_squashfs(ws_obj, version)
+        sq = squashfs.build_squashfs(ws_obj, version)
         print("squashfs: OK")
+        clock.mark("squashfs")
+        _report_size("squashfs image", sq["squashfs"])
         iso_live_kernel = os.path.join(ws_obj.path, "staging", "iso", "live", "vmlinuz")
         _verify_kernel_at_stage("after squashfs preparation", iso_live_kernel,
                                 kernel_ref_digest)
         bootloader.build_boot_tree(ws_obj)
         print("boot tree: OK")
+        clock.mark("boot tree")
         _verify_kernel_at_stage("after boot-tree construction", iso_live_kernel,
                                 kernel_ref_digest)
         iso = _build_iso_personal(ws_obj)
         print("ISO:", iso)
+        clock.mark("ISO build")
+        _report_size("ISO image", iso)
         with tempfile.TemporaryDirectory() as tmp:
             member = os.path.join(tmp, "vmlinuz")
             _extract_iso_member(iso, "/live/vmlinuz", member)
@@ -234,9 +276,11 @@ def build_personal(passphrase_fd, workspace_root=None, export_dir=EXPORT_DIR):
         if not iso_check:
             raise PersonalBuildError("ISO verification returned an unsuccessful result")
         print(iso_check)
+        clock.mark("ISO verify")
         gnupg_home = os.path.join(ws_obj.path, GPG_HOME_NAME)
         exported = exp.export(ws_obj, iso, passphrase_fd, timestamp,
                               export_dir=export_dir, gnupg_home=gnupg_home)
+        clock.mark("encrypted export")
     except BaseException as exc:
         build_error = exc
     finally:
@@ -247,6 +291,7 @@ def build_personal(passphrase_fd, workspace_root=None, export_dir=EXPORT_DIR):
                 cleanup_ok = False
                 cleanup_error = exc
     if build_error is not None:
+        clock.mark("build failed")
         if ws_obj is not None and not cleanup_ok:
             raise PersonalBuildError(
                 "build failed (%s: %s) and secure workspace cleanup was unsuccessful "
@@ -269,6 +314,7 @@ def build_personal(passphrase_fd, workspace_root=None, export_dir=EXPORT_DIR):
             "in the retained workspace %s; the build is not securely complete"
             % (exported["artifact"], exported["sidecar"], exported["sha256"],
                _cleanup_reason(cleanup_error), ws_obj.path))
+    clock.mark("total build")
     print("exported:", exported["artifact"])
     print("sidecar:", exported["sidecar"])
     print("sha256:", exported["sha256"])
