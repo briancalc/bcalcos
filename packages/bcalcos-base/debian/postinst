@@ -10,4 +10,6 @@ cp -f /usr/share/bcalcosbrand/os-release /usr/lib/os-release
 mkdir -p /etc/skel
 cp -a /usr/share/bcalcosbrand/skelquailsnap/. /etc/skel/
 
+mkdir -p /etc/skel/Documents /etc/skel/Downloads /etc/skel/Music /etc/skel/Pictures
+
 exit 0

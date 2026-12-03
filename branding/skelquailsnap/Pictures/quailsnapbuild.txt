@@ -1,2 +1,0 @@
-placeholder for quail snap build
-can be removed
