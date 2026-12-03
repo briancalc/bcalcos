@@ -30,6 +30,6 @@ distroapps/desktop-files/quail_calc.desktop    usr/share/applications/
 distroapps/desktop-files/quail_reminder.desktop    usr/share/applications/
 branding/bcalcosbrand/.face.icon    usr/share/bcalcosbrand/
 branding/bcalcosbrand/colors-and-fonts.txt    usr/share/bcalcosbrand/
-branding/skelquailsnap/*          etc/skel/
-branding/skelquailsnap/.config    etc/skel/
-branding/skelquailsnap/.local     etc/skel/
+branding/skelquailsnap/*          usr/share/bcalcosbrand/skelquailsnap/
+branding/skelquailsnap/.config    usr/share/bcalcosbrand/skelquailsnap/
+branding/skelquailsnap/.local     usr/share/bcalcosbrand/skelquailsnap/

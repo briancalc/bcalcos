@@ -7,4 +7,7 @@ set -e
 
 cp -f /usr/share/bcalcosbrand/os-release /usr/lib/os-release
 
+mkdir -p /etc/skel
+cp -a /usr/share/bcalcosbrand/skelquailsnap/. /etc/skel/
+
 exit 0
