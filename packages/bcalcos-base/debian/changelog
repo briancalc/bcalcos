@@ -1,3 +1,10 @@
+bcalcos-base (1.4-8) bobwhite; urgency=medium
+
+  * change BcalcOS installer final step to shutdown 
+
+ -- BcalcOS Linux <bcalcos@bcalcos.org>  Sat, 05 Dec 2026 00:00:00 +0000
+
+
 bcalcos-base (1.4-7) bobwhite; urgency=medium
 
   * Quail Snap work around directories

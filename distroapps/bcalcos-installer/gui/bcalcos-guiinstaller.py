@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # GUI/BCALCOS-GUIINSTALLER.PY
-# v1.4
+# v1.5
 #
 # BCalcOS Linux Installer - GTK Frontend
 #
@@ -206,12 +206,38 @@ def side_image(index, width, height):
     return Gtk.Image.new_from_pixbuf(pixbuf)
 
 
+# Shut Down outcome messages, shown inline on the finish page.
+SHUTDOWN_FAILURE_MESSAGE = (
+    "<b>Shut Down could not run. Close the installer and shut down from the "
+    "application menu. If the machine is unresponsive, hold the power button, "
+    "then remove the USB stick once the machine is off.</b>")
+SHUTDOWN_TIMEOUT_MESSAGE = (
+    "<b>The shut-down request was sent, but the system is taking longer than "
+    "expected. If the machine does not power off shortly, shut down from the "
+    "application menu; if it is unresponsive, hold the power button, then "
+    "remove the USB stick once the machine is off.</b>")
+
+
 class InstallerGUI:
+    # --------------------------------------------------------------
+    # Shutdown settings: one explicit command, one request per click,
+    # no fallback chain, no automatic retries.
+    # --------------------------------------------------------------
+    SHUTDOWN_COMMAND = ("/usr/sbin/shutdown", "-hP", "now")
+    SHUTDOWN_TIMEOUT_SECONDS = 10
+    FINISH_PREP_TIMEOUT_SECONDS = 10
+
     def __init__(self):
         self.disks = []
         self.plan = None
         self.proc = None
-        self.farewell_active = False
+
+        # Shutdown state (finish page):
+        # idle | running | failed | accepted | uncertain
+        self.shutdown_state = "idle"
+        self.shutdown_attempt = 0
+        self.finish_shown = False
+        self.finish_prep_worker_started = False
 
         self.window = Gtk.Window(title="BcalcOS Installer")
         self.window.set_default_size(860, 560)
@@ -465,22 +491,28 @@ class InstallerGUI:
         self.finish_text.get_style_context().add_class("heading")
         self.finish_text.set_margin_top(18)
 
+        self.finish_notice = Gtk.Label()
+        self.finish_notice.set_halign(Gtk.Align.START)
+        self.finish_notice.get_style_context().add_class("hint-error")
+        self.finish_notice.set_visible(False)
+
         self.return_armed = False
 
         button_row = Gtk.Box(spacing=12)
         button_row.set_margin_bottom(18)
         button_row.set_margin_end(18)
         button_row.set_halign(Gtk.Align.END)
-        self.reboot_button = Gtk.Button(label="Restart now")
-        self.reboot_button.connect("clicked", self.on_reboot_clicked)
+        self.shutdown_button = Gtk.Button(label="Shut Down")
+        self.shutdown_button.connect("clicked", self.on_shutdown_clicked)
         self.return_button = Gtk.Button(label="Back to Live Session")
         self.return_button.connect("clicked", self.on_return_clicked)
         button_row.pack_start(self.return_button, False, False, 0)
-        button_row.pack_end(self.reboot_button, False, False, 0)
+        button_row.pack_end(self.shutdown_button, False, False, 0)
 
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
         page.set_margin_end(18)
         page.pack_start(self.finish_text, True, True, 0)
+        page.pack_start(self.finish_notice, False, False, 0)
         page.pack_end(button_row, False, False, 0)
 
         box.pack_start(page, True, True, 0)
@@ -649,7 +681,7 @@ class InstallerGUI:
             self.set_hint(self.username_hint, "Reserved name, choose another.")
             ok = False
         elif not USERNAME_RE.match(username):
-            self.set_hint(self.username_hint, 
+            self.set_hint(self.username_hint,
                 "1-32 characters: lowercase letters, digits, "
                 "hyphens, & underscores.")
             ok = False
@@ -673,7 +705,7 @@ class InstallerGUI:
         if not hostname:
             hostname = "bcalcos"
         if not HOSTNAME_RE.match(hostname):
-            self.set_hint(self.hostname_hint, 
+            self.set_hint(self.hostname_hint,
                 "1-15 characters: lowercase letters, digits, "
                 "& hyphens.")
             ok = False
@@ -838,7 +870,10 @@ class InstallerGUI:
         only be touched from the main thread). The terminal outcome
         is decided HERE, exactly once, and only the outcome callback
         is scheduled on the main thread - a DONE marker cannot race
-        a failure dialog."""
+        a failure dialog. A terminal marker (DONE or FATAL) ends the
+        read loop: the outcome must not depend on the engine exiting
+        or closing stdout, either of which can hang forever if the
+        engine or a child it spawned lingers after the marker."""
         stages_done = 0
         stages_total = 17
         fatal = None
@@ -856,11 +891,24 @@ class InstallerGUI:
             elif stripped == "DONE":
                 saw_done = True
             GLib.idle_add(self.append_log, line.rstrip("\n"))
-        proc.wait()
+            if saw_done or fatal is not None:
+                break
 
-        if saw_done and fatal is None and proc.returncode == 0:
+        if saw_done and fatal is None:
             GLib.idle_add(self.install_done)
+            # Reap an engine that lingers after DONE so the
+            # window-close veto does not stay armed forever.
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
         else:
+            try:
+                proc.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
             GLib.idle_add(
                 self.install_failed, fatal or
                 "Installer exited unexpectedly (code %d)."
@@ -878,9 +926,143 @@ class InstallerGUI:
         return False
 
     def install_done(self):
+        self.start_finish_prep()
+        return False
+
+    def start_finish_prep(self):
+        """Safety steps before the finish page, run in a worker thread
+        so the GTK loop never blocks: a final os.sync(), plus a
+        best-effort pre-read of the shutdown binary into the page
+        cache. The finish page is shown when the worker completes OR
+        after FINISH_PREP_TIMEOUT_SECONDS, whichever comes first - a
+        straggler sync must never hide the completion screen."""
+        if self.finish_prep_worker_started:
+            return
+        self.finish_prep_worker_started = True
+        try:
+            threading.Thread(target=self.finish_prep_worker, daemon=True).start()
+        except Exception as exc:
+            # The prep worker never started, so the final sync did not
+            # run; log that fact and show the finish page immediately
+            # rather than leaving the GUI stuck.
+            print("bcalcos-guiinstaller: finish prep worker failed to start "
+                  "(final sync did not run): %s" % exc, file=sys.stderr)
+            self.show_finish()
+        GLib.timeout_add_seconds(
+            self.FINISH_PREP_TIMEOUT_SECONDS, self.show_finish_timeout)
+
+    def finish_prep_worker(self):
+        """Worker thread: final flush, then best-effort pre-read of the
+        shutdown binary (read and discard; any error is ignored). No
+        GTK access here; completion is marshalled via idle_add."""
+        try:
+            os.sync()
+        except Exception as exc:
+            print("bcalcos-guiinstaller: final os.sync() failed: %s" % exc,
+                  file=sys.stderr)
+        try:
+            with open(self.SHUTDOWN_COMMAND[0], "rb") as fh:
+                while fh.read(1024 * 1024):
+                    pass
+        except Exception:
+            pass
+        GLib.idle_add(self.show_finish)
+
+    def show_finish_timeout(self):
+        self.show_finish()
+        return False
+
+    def show_finish(self):
+        """Show the finish page exactly once, whether the prep worker
+        finished or the bound expired first."""
+        if self.finish_shown:
+            return False
+        self.finish_shown = True
         self.populate_finish()
         self.stack.set_visible_child_name("finish")
         return False
+
+    def set_finish_notice(self, markup):
+        self.finish_notice.set_markup(markup)
+        self.finish_notice.set_visible(bool(markup))
+
+    def on_shutdown_clicked(self, button):
+        """One shut-down request per click. Clicks are ignored while a
+        request is in flight or after an uncertain (timed-out) request;
+        after a definite failure a new click is a new user-initiated
+        request. Never an automatic retry, never a fallback chain."""
+        if self.shutdown_state not in ("idle", "failed"):
+            return
+        self.shutdown_state = "running"
+        self.return_button.set_sensitive(False)
+        self.shutdown_attempt += 1
+        attempt = self.shutdown_attempt
+        self.set_finish_notice("Sending shut-down request…")
+        try:
+            threading.Thread(
+                target=self.shutdown_worker, args=(attempt,),
+                daemon=True).start()
+        except Exception as exc:
+            # The worker never started: no shutdown request was sent.
+            # Log it, show the definite-failure message, and leave the
+            # GUI fully usable (a new click is a new request).
+            print("bcalcos-guiinstaller: shutdown worker failed to start: %s"
+                  % exc, file=sys.stderr)
+            self.shutdown_state = "failed"
+            self.set_finish_notice(SHUTDOWN_FAILURE_MESSAGE)
+            self.return_button.set_sensitive(True)
+
+    def shutdown_worker(self, attempt):
+        """Worker thread: run the single shutdown command. Performs NO
+        GTK access; the outcome is marshalled via idle_add."""
+        try:
+            result = subprocess.run(
+                list(self.SHUTDOWN_COMMAND), check=False,
+                timeout=self.SHUTDOWN_TIMEOUT_SECONDS)
+        except subprocess.TimeoutExpired:
+            GLib.idle_add(
+                self.finish_shutdown_worker, attempt, "uncertain", None)
+            return
+        except OSError as exc:
+            GLib.idle_add(
+                self.finish_shutdown_worker, attempt, "failed", str(exc))
+            return
+        if result.returncode == 0:
+            GLib.idle_add(
+                self.finish_shutdown_worker, attempt, "accepted", None)
+        else:
+            GLib.idle_add(
+                self.finish_shutdown_worker, attempt, "failed",
+                "exit status %d" % result.returncode)
+
+    def finish_shutdown_worker(self, attempt, status, detail):
+        """Main-loop handler for a shutdown outcome. A stale attempt's
+        late result (e.g. after a timeout) is discarded: it changes
+        nothing and never launches a second command."""
+        if attempt != self.shutdown_attempt:
+            return False
+        if status == "accepted":
+            # Exit status 0: the system powers off; nothing further.
+            # The return button stays insensitive while accepted.
+            self.shutdown_state = "accepted"
+            self.set_finish_notice("")
+            return False
+        if status == "uncertain":
+            self.shutdown_state = "uncertain"
+            self.set_finish_notice(SHUTDOWN_TIMEOUT_MESSAGE)
+            # The timeout message directs the user to shut down from the
+            # application menu, which requires leaving the installer, so
+            # Return is re-enabled here (two-click confirmation unchanged).
+            # Shut Down stays guarded: no second request from uncertain.
+            self.return_button.set_sensitive(True)
+            return False
+        self.shutdown_state = "failed"
+        print("bcalcos-guiinstaller: shutdown failed: %s" % detail,
+              file=sys.stderr)
+        self.set_finish_notice(SHUTDOWN_FAILURE_MESSAGE)
+        self.return_button.set_sensitive(True)
+        return False
+
 
     def install_failed(self, message):
         dialog = Gtk.MessageDialog(
@@ -901,12 +1083,21 @@ class InstallerGUI:
         lines = [
             "<span size=\"x-large\"><b>Installation complete.</b></span>",
             "",
-            "You may now restart the computer.",
-            "Remove the USB drive once the machine is off.",
+            "Two options:",
+            "",
+            "1:  Press <b>Shut Down</b> to power off now.",
+            "2:  <b>Return to Live Session</b> and shut down "
+            "from the menu.",
+            "",
+            "",
+            "<span color=\"#8A3025\">Leave the USB stick connected until the machine is off.</span>",
+            "Then, remove the USB and restart your new system.",
         ]
         self.finish_text.set_markup("\n".join(lines))
+        self.set_finish_notice("")
         self.return_armed = False
-        self.return_button.set_label("Back to Live Session")
+        self.return_button.set_label("Return to Live Session")
+        self.return_button.set_sensitive(True)
 
     def on_return_clicked(self, button):
         """Two-step confirmation: the first click arms the button and
@@ -916,86 +1107,16 @@ class InstallerGUI:
         deliberately, having read the USB reminder."""
         if not self.return_armed:
             self.return_armed = True
-            button.set_label("Really leave? Remove the USB drive before "
-                             "this machine restarts. Click again.")
+            button.set_label("Click to confirm return to "
+                             "Live Session.")
             return
         Gtk.main_quit()
-
-    def on_reboot_clicked(self, button):
-        button.set_sensitive(False)
-        self.return_button.set_sensitive(False)
-        self.show_farewell_overlay()
-
-    def show_farewell_overlay(self):
-        """Full-window farewell: unmissable USB instruction plus a
-        live 10-second countdown, then sync + reboot. Non-cancellable
-        by design (user decision): the Restart click was the last
-        decision point."""
-        overlay = Gtk.Overlay()
-        page = self.stack.get_child_by_name("finish")
-
-        # Detach the finish page from the stack first: a GTK widget
-        # cannot have two parents. The stack is then removed from
-        # the window and replaced by the overlay, so the farewell
-        # covers the whole window.
-        self.stack.remove(page)
-
-        farewell = Gtk.Box(
-            orientation=Gtk.Orientation.VERTICAL, spacing=18)
-        farewell.set_valign(Gtk.Align.CENTER)
-        farewell.get_style_context().add_class("farewell")
-
-        title = Gtk.Label()
-        title.set_markup(
-            "<span size=\"xx-large\" color=\"#8A3025\">"
-            "<b>Remove the USB drive now.</b></span>")
-        farewell.pack_start(title, False, False, 0)
-
-        subtitle = Gtk.Label()
-        subtitle.set_markup(
-            "<span size=\"xx-large\">Wait for the restart.</span>")
-        farewell.pack_start(subtitle, False, False, 0)
-
-        self.farewell_count_label = Gtk.Label()
-        self.farewell_count_label.set_markup(
-            "<span size=\"large\">Restarting in 10…</span>")
-        farewell.pack_start(self.farewell_count_label, False, False, 0)
-
-        overlay.add(page)
-        overlay.add_overlay(farewell)
-        farewell.set_halign(Gtk.Align.CENTER)
-
-        self.window.remove(self.stack)
-        self.window.add(overlay)
-        self.window.show_all()
-
-        self.farewell_active = True
-        self.farewell_seconds = 10
-        GLib.timeout_add_seconds(1, self.farewell_tick)
-
-    def farewell_tick(self):
-        """One-second countdown callback on the main loop."""
-        self.farewell_seconds -= 1
-
-        if self.farewell_seconds <= 0:
-            self.farewell_count_label.set_text("Restarting…")
-            os.sync()
-            subprocess.run(["reboot"], check=False)
-            return False
-
-        self.farewell_count_label.set_markup(
-            "<span size=\"large\">Restarting in %d…</span>"
-            % self.farewell_seconds)
-        return True
 
     def on_window_delete(self, widget, event):
         # Refuse to close mid-install: a half-finished install is the
         # worst outcome (user decision). While the engine is running,
         # the request is vetoed and the user stays on the progress
-        # page. Also veto during the farewell countdown so the USB
-        # instruction remains on screen until the machine restarts.
-        if self.farewell_active:
-            return True
+        # page.
         if self.proc is not None and self.proc.poll() is None:
             return True
         Gtk.main_quit()
