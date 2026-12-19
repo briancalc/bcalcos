@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Application status detection for the BcalcOS Welcome Center.
-v1.5.5
+"""Application status detection for the BcalcOS Action Center.
+v2.0
 This module is imported by bcalcos_welcome.py; it is not a standalone program.
 """
 
@@ -19,9 +19,13 @@ PACKAGE_MAP = {
     "Atril": "atril",
     "PDF Arranger": "pdfarranger",
     "Xournal++": "xournalpp",
+    "Foliate": "foliate",
+    "Marp": "bcalcos-base",  # Executable is shipped by bcalcos-base.
 
     # Communications
     "Claws Mail": "claws-mail",
+    "LibreWolf": "librewolf",
+    "Liferea": "liferea",
 
     # Graphics
     "GIMP": "gimp",
@@ -29,6 +33,8 @@ PACKAGE_MAP = {
     "Inkscape": "inkscape",
     "Darktable": "darktable",
     "XSane": "xsane",
+    "Ristretto": "ristretto",
+    "gthumb": "gthumb",
 
     # Media
     "VLC": "vlc",
@@ -39,17 +45,22 @@ PACKAGE_MAP = {
     "Ex Falso": "exfalso",
     "Quod Libet": "quodlibet",
     "Xfburn": "xfburn",
+    "Parole": "parole",
+    "Shotcut": "shotcut",
 
     # Files
     "BackInTime": "backintime-qt",
     "Grsync": "grsync",
     "Midnight Commander": "mc",
+    "Catfish": "catfish",
+    "Timeshift": "timeshift",
 
     # Security
-    "KeePassXC": "keepassxc",
+    "KeePassXC": "keepassxc-full",
     "gocryptfs": "gocryptfs",
     "ClamAV": "clamav",
     "WireGuard": "wireguard",
+    "Gufw": "gufw",
     "Quail Scan": "bcalcos-extra",  # Executable is shipped by bcalcos-extra.
     "Quail Crypt": "bcalcos-extra",  # Executable is shipped by bcalcos-extra.
 
@@ -63,7 +74,8 @@ PACKAGE_MAP = {
     # Accessories
     "Screenshot": "xfce4-screenshooter",
     "MousePad": "mousepad",
-    "Xfce Clipman": "xfce4-clipman-plugin",
+    "Xfce Clipman": "xfce4-clipman",
+    "Xarchiver": "xarchiver",
     "Quail Calc": "bcalcos-base",  # Executable is shipped by bcalcos-base.
     "Quail Converter": "bcalcos-extra",  # Executable is shipped by bcalcos-extra.
     "Quail Reminder": "bcalcos-base",  # Executable is shipped by bcalcos-base.
@@ -73,18 +85,23 @@ PACKAGE_MAP = {
     "Geany": "geany",
     "Meld": "meld",
     "Vim": "vim",
+    "gitg": "gitg",
+    "Emacs": "emacs",
+    "QEMU": "virt-manager",
 
     # Games
     "AisleRiot": "aisleriot",
+    "Pingus": "pingus",
 }
 
 
 # Applications shipped with BcalcOS that should be available and launchable,
-# but must not expose a removal control in the Welcome Center.
+# but must not expose a removal control in the Action Center.
 NOT_REMOVABLE = frozenset({
     "Brave Origin",
     "Atril",
     "MousePad",
+    "Marp",
     "Quail Calc",
     "Quail Converter",
     "Quail Reminder",

@@ -1,3 +1,13 @@
+bcalcos-base (1.4-9) bobwhite; urgency=medium
+
+  * change BcalcOS Welcome Center name to BcalcOS Action Center
+  * add new applications to the Action Center
+  * remove the double sudo password entry requirement
+  * add the LibreWolf browser as option for installation
+
+ -- BcalcOS Linux <bcalcos@bcalcos.org>  Sat, 19 Dec 2026 00:00:00 +0000
+
+
 bcalcos-base (1.4-8) bobwhite; urgency=medium
 
   * change BcalcOS installer final step to shutdown 

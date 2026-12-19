@@ -18,7 +18,7 @@ BcalcOS is built around complementary ideas: simpler software is usually better,
 - [What Makes It BcalcOS?](#what-makes-it-bcalcos)
   - [A common starting system](#a-common-starting-system)
   - [Custom installation](#custom-installation)
-  - [Welcome Center](#welcome-center)
+  - [Action Center](#action-center)
   - [Custom applications](#custom-applications)
   - [BcalcOS Repositories](#bcalcos-repositories)
   - [BcalcOS Visual Identity](#bcalcos-visual-identity)
@@ -42,7 +42,7 @@ The result is intended to not simply be a rebrand of the default Devuan installa
 - desktop configuration
 - software selection
 - custom installer
-- Welcome Center
+- Action Center
 - custom applications and utilities
 - APT repository
 - themes, icons, and visual identity
@@ -135,11 +135,11 @@ The installer is designed specifically around the BcalcOS system rather than att
 
 For a much more in depth discussion, see the BcalcOS Community posts [BcalcOS Installer:  Design Notes & Trade-offs](https://bcalcos.discourse.group/t/bcalcos-installer-design-notes-trade-offs/19), [BcalcOS Installation Process](https://bcalcos.discourse.group/t/bcalcos-installation-process/20), [Before You Install BcalcOS](https://bcalcos.discourse.group/t/before-you-install-bcalcos/22), [What Happens to the Disk?](https://bcalcos.discourse.group/t/what-happens-to-the-disk-during-installation/23), [Encryption Explained](https://bcalcos.discourse.group/t/encryption-explained/24), [Dual Boot Grub Note](https://bcalcos.discourse.group/t/dual-boot-grub-note/49), and [The BcalcOS Filesystem](https://bcalcos.discourse.group/t/the-bcalcos-filesystem/45).
 
-### Welcome Center
+### Action Center
 
-BcalcOS includes the BcalcOS Welcome Center, a graphical application that helps users get started with the system.
+BcalcOS includes the BcalcOS Action [nee Welcome] Center, a graphical application that helps users get started with the system.  
 
-The Welcome Center provides access to curated applications, basic system functions, and resource guides.  It makes common tasks available without requiring novice users to immediately learn the command line or search through documentation.<br>
+The Action Center provides access to curated applications, basic system functions, and resource guides.  It makes common tasks available without requiring novice users to immediately learn the command line or search through documentation.<br>
 ![BcalcOS Welcome Center](readmeimages/readme-welcomecenter.png)
 <br>
 ### Custom applications
@@ -148,7 +148,7 @@ BcalcOS includes applications and supporting tools developed specifically for th
 
 These currently include applications and scripts such as:
 
-- BcalcOS Welcome Center
+- BcalcOS Action Center
 - Quail Calc
 - Quail Converter
 - Quail Crypt

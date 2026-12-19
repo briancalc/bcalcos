@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-BcalcOS Welcome Center
-version1.5.5
+BcalcOS Action Center
+version2.0
 
 Features:
 - category sidebar and two-column application cards
@@ -35,14 +35,39 @@ from gi.repository import Gtk, GLib, Gdk, GdkPixbuf, Pango, Gio
 # CONFIGURATION
 # ============================================================
 
-APP_NAME = "BcalcOS Welcome Center"
+APP_NAME = "BcalcOS Action Center"
 
 ICON_PATH = "/usr/share/bcalcosbrand/quail_splash2.png"
 MANUAL_PATH = "/usr/share/bcalcosbrand/bcalcos-manual.txt"
+ABOUT_LOGO_PATH = "/usr/share/bcalcosbrand/standing.icon"
 
 # Native artwork dimensions.
 ICON_WIDTH = 449
 ICON_HEIGHT = 641
+
+# Privileged actions run through a single pkexec call to this helper,
+# so the authentication prompt appears exactly once per action.
+HELPER_PATH = "/usr/lib/bcalcos-welcome/action-helper.sh"
+
+# Apps whose install/remove use dedicated helper verbs instead of the
+# generic install/remove verbs.
+SPECIAL_INSTALL_VERBS = {
+    "LibreWolf": "librewolf-install",
+    "QEMU": "qemu-install",
+}
+
+SPECIAL_REMOVE_VERBS = {
+    "LibreWolf": "librewolf-remove",
+    "QEMU": "qemu-remove",
+}
+
+# Staged third-party repo files the LibreWolf helper verb needs. Checked
+# here before pkexec runs so the user is not prompted and then failed.
+LIBREWOLF_STAGED_DIR = "/usr/share/bcalcosbrand/librewolfrepo"
+LIBREWOLF_STAGED_FILES = (
+    "librewolf-archive-keyring.gpg",
+    "librewolf.sources",
+)
 
 
 # ============================================================
@@ -60,10 +85,14 @@ APPS_CONFIG = {
         ("Atril", None),
         ("PDF Arranger", None),
         ("Xournal++", None),
+        ("Foliate", None),
+        ("Marp", None),
     ],
     "Communications": [
         ("Brave Origin", None),
         ("Claws Mail", None),
+        ("LibreWolf", None),
+        ("Liferea", None),
     ],
     "Graphics": [
         ("GIMP", None),
@@ -71,6 +100,8 @@ APPS_CONFIG = {
         ("Inkscape", None),
         ("Darktable", None),
         ("XSane", None),
+        ("Ristretto", None),
+        ("gthumb", None),
     ],
     "Media": [
         ("VLC", None),
@@ -81,17 +112,22 @@ APPS_CONFIG = {
         ("Ex Falso", None),
         ("Quod Libet", None),
         ("Xfburn", None),
+        ("Parole", None),
+        ("Shotcut", None),
     ],
     "Files": [
         ("BackInTime", None),
         ("Grsync", None),
         ("Midnight Commander", None),
+        ("Catfish", None),
+        ("Timeshift", None),
     ],
     "Security": [
         ("KeePassXC", None),
         ("gocryptfs", None),
         ("ClamAV", None),
         ("WireGuard", None),
+        ("Gufw", None),
         ("Quail Scan", None),
         ("Quail Crypt", None),
     ],
@@ -111,6 +147,7 @@ APPS_CONFIG = {
         ("Screenshot", None),
         ("MousePad", None),
         ("Xfce Clipman", None),
+        ("Xarchiver", None),
         ("Quail Calc", None),
         ("Quail Converter", None),
         ("Quail Reminder", None),
@@ -120,9 +157,13 @@ APPS_CONFIG = {
         ("Geany", None),
         ("Meld", None),
         ("Vim", None),
+        ("gitg", None),
+        ("Emacs", None),
+        ("QEMU", None),
     ],
     "Games": [
         ("AisleRiot", None),
+        ("Pingus", None),
     ],
     "Knowledge": [
         ("BcalcOS Website", None),
@@ -277,13 +318,19 @@ ICON_NAMES = {
     "Atril": "x-office-document-symbolic",
     "PDF Arranger": "view-paged-symbolic",
     "Xournal++": "x-office-drawing-symbolic",
+    "Foliate": "x-office-document-symbolic",
+    "Marp": "view-paged-symbolic",
     "Brave Origin": "web-browser-symbolic",
     "Claws Mail": "internet-mail-symbolic",
+    "LibreWolf": "web-browser-symbolic",
+    "Liferea": "internet-mail-symbolic",
     "GIMP": "applications-graphics-symbolic",
     "mtPaint": "applications-graphics-symbolic",
     "Inkscape": "applications-graphics-symbolic",
     "Darktable": "camera-photo-symbolic",
     "XSane": "scanner-symbolic",
+    "Ristretto": "camera-photo-symbolic",
+    "gthumb": "camera-photo-symbolic",
     "VLC": "multimedia-player-symbolic",
     "Audacity": "audio-x-generic-symbolic",
     "OBS Studio": "camera-web-symbolic",
@@ -292,13 +339,18 @@ ICON_NAMES = {
     "Ex Falso": "audio-x-generic-symbolic",
     "Quod Libet": "audio-x-generic-symbolic",
     "Xfburn": "media-optical-burn-symbolic",
+    "Parole": "multimedia-player-symbolic",
+    "Shotcut": "camera-web-symbolic",
     "BackInTime": "document-save-symbolic",
     "Grsync": "document-save-symbolic",
     "Midnight Commander": "utilities-terminal-symbolic",
+    "Catfish": "system-search-symbolic",
+    "Timeshift": "document-save-symbolic",
     "KeePassXC": "dialog-password-symbolic",
     "gocryptfs": "changes-allow-symbolic",
     "ClamAV": "security-high-symbolic",
     "WireGuard": "network-vpn-symbolic",
+    "Gufw": "security-high-symbolic",
     "Quail Scan": "preferences-system-symbolic",
     "Quail Crypt": "preferences-system-symbolic",
     "GParted": "drive-harddisk-symbolic",
@@ -313,6 +365,7 @@ ICON_NAMES = {
     "Screenshot": "camera-photo-symbolic",
     "MousePad": "accessories-text-editor-symbolic",
     "Xfce Clipman": "edit-copy-symbolic",
+    "Xarchiver": "package-x-generic-symbolic",
     "Quail Calc": "x-office-spreadsheet-symbolic",
     "Quail Converter": "accessories-calculator-symbolic",
     "Quail Reminder": "appointment-soon-symbolic",
@@ -320,7 +373,11 @@ ICON_NAMES = {
     "Geany": "accessories-text-editor-symbolic",
     "Meld": "applications-development-symbolic",
     "Vim": "accessories-text-editor-symbolic",
+    "gitg": "applications-development-symbolic",
+    "Emacs": "accessories-text-editor-symbolic",
+    "QEMU": "computer-symbolic",
     "AisleRiot": "applications-games-symbolic",
+    "Pingus": "applications-games-symbolic",
     "BcalcOS Website": "help-browser-symbolic",
     "BcalcOS Repository": "applications-development-symbolic",
     "Updating BcalcOS": "system-software-update-symbolic",
@@ -364,13 +421,19 @@ FALLBACK_EXECUTABLES = {
     "Atril": "atril",
     "PDF Arranger": "pdfarranger",
     "Xournal++": "xournalpp",
+    "Foliate": "foliate",
+    "Marp": "marp",
     "Brave Origin": "/usr/bin/brave-origin-stable",
     "Claws Mail": "claws-mail",
+    "LibreWolf": "libreWolf",
+    "Liferea": "liferea",
     "GIMP": "gimp",
     "mtPaint": "mtpaint",
     "Inkscape": "inkscape",
     "Darktable": "darktable",
     "XSane": "xsane",
+    "Ristretto": "ristretto",
+    "gthumb": "gthumb",
     "VLC": "vlc",
     "Audacity": "audacity",
     "OBS Studio": "obs",
@@ -379,15 +442,21 @@ FALLBACK_EXECUTABLES = {
     "Ex Falso": "exfalso",
     "Quod Libet": "quodlibet",
     "Xfburn": "xfburn",
+    "Parole": "parole",
+    "Shotcut": "shotcut",
     "BackInTime": "backintime-qt",
     "Grsync": "grsync",
+    "Catfish": "catfish",
+    "Timeshift": "timeshift",
     "KeePassXC": "keepassxc",
+    "Gufw": "gufw",
     "GParted": "gparted",
     "Task Manager": "xfce4-taskmanager",
     "Xterm": "xterm",
     "Screenshot": "xfce4-screenshooter",
     "MousePad": "mousepad",
     "Xfce Clipman": "xfce4-clipman",
+    "Xarchiver": "xarchiver",
     "Quail Calc": "/usr/bin/quail_calc",
     "Quail Converter": "/usr/bin/quail-converter",
     "Quail Reminder": "/usr/bin/quail-reminder",
@@ -397,7 +466,11 @@ FALLBACK_EXECUTABLES = {
     "Quail Snap": "/usr/bin/quail-snap",
     "Geany": "geany",
     "Meld": "meld",
+    "gitg": "gitg",
+    "Emacs": "emacs",
+    "QEMU": "virt-manager",
     "AisleRiot": "sol",
+    "Pingus": "pingus",
 }
 
 # Display names vary slightly across desktop environments and package builds.
@@ -408,6 +481,7 @@ DESKTOP_NAME_ALIASES = {
     "AisleRiot": ("AisleRiot", "Aisleriot", "Aisleriot Solitaire"),
     "Xfce Clipman": ("Xfce Clipman", "Clipman"),
     "Brave Origin": ("Brave Origin",),
+    "QEMU": ("Virtual Machine Manager", "virt-manager", "QEMU"),
 }
 
 # Additional desktop-entry executable names for entries whose visible name
@@ -420,13 +494,19 @@ DESKTOP_EXECUTABLE_ALIASES = {
     "Atril": ("atril",),
     "PDF Arranger": ("pdfarranger",),
     "Xournal++": ("xournalpp",),
+    "Foliate": ("foliate",),
+    "Marp": ("marp",),
     "Brave Origin": ("brave-origin-stable",),
     "Claws Mail": ("claws-mail",),
+    "LibreWolf": ("libreWolf", "librewolf"),
+    "Liferea": ("liferea",),
     "GIMP": ("gimp",),
     "mtPaint": ("mtpaint",),
     "Inkscape": ("inkscape",),
     "Darktable": ("darktable",),
     "XSane": ("xsane",),
+    "Ristretto": ("ristretto",),
+    "gthumb": ("gthumb",),
     "VLC": ("vlc",),
     "Audacity": ("audacity",),
     "OBS Studio": ("obs",),
@@ -435,15 +515,21 @@ DESKTOP_EXECUTABLE_ALIASES = {
     "Ex Falso": ("exfalso",),
     "Quod Libet": ("quodlibet",),
     "Xfburn": ("xfburn",),
+    "Parole": ("parole",),
+    "Shotcut": ("shotcut",),
     "BackInTime": ("backintime-qt", "backintime"),
     "Grsync": ("grsync",),
+    "Catfish": ("catfish",),
+    "Timeshift": ("timeshift",),
     "KeePassXC": ("keepassxc",),
+    "Gufw": ("gufw",),
     "GParted": ("gparted",),
     "Task Manager": ("xfce4-taskmanager",),
     "Xterm": ("xterm",),
     "Screenshot": ("xfce4-screenshooter",),
     "MousePad": ("mousepad",),
     "Xfce Clipman": ("xfce4-clipman",),
+    "Xarchiver": ("xarchiver",),
     "Quail Calc": ("quail_calc",),
     "Quail Converter": ("quail-converter",),
     "Quail Reminder": ("quail-reminder",),
@@ -453,12 +539,27 @@ DESKTOP_EXECUTABLE_ALIASES = {
     "Quail Snap": ("quail-snap",),
     "Geany": ("geany",),
     "Meld": ("meld",),
+    "gitg": ("gitg",),
+    "Emacs": ("emacs",),
+    "QEMU": ("virt-manager",),
     "AisleRiot": ("sol", "aisleriot"),
+    "Pingus": ("pingus",),
 }
 
 
 def _normalise_app_label(value):
     return "".join(character.casefold() for character in value if character.isalnum())
+
+
+def _helper_error_text(result):
+	# With one exit code per action, the helper's stderr is the diagnostic
+	# that distinguishes e.g. a failed update from a failed install.
+	stderr = result.stderr.decode("utf-8", errors="replace").strip()
+	if not stderr:
+		stderr = result.stdout.decode("utf-8", errors="replace").strip()
+	if stderr:
+		return f"\n\n{stderr}"
+	return ""
 
 
 # ============================================================
@@ -1084,7 +1185,7 @@ class SplashScreen(Gtk.Window):
 		text_box.set_valign(Gtk.Align.CENTER)
 		text_box.set_halign(Gtk.Align.START)
 
-		welcome = Gtk.Label(label="Welcome! \n")
+		welcome = Gtk.Label(label="Good Day! \n")
 		welcome.set_halign(Gtk.Align.START)
 		welcome.get_style_context().add_class("splash-welcome")
 
@@ -1237,7 +1338,7 @@ class WelcomeApp(Gtk.Window):
 	# ========================================================
 
 	def _build_ui(self):
-		# Keep the original full-width Welcome Center header above the
+		# Keep the original full-width Action Center header above the
 		# redesigned two-pane content area.
 		root = Gtk.Box(
 			orientation=Gtk.Orientation.VERTICAL,
@@ -1281,7 +1382,7 @@ class WelcomeApp(Gtk.Window):
 			orientation=Gtk.Orientation.VERTICAL,
 			spacing=2,
 		)
-		brand = Gtk.Label(label="BcalcOS Welcome Center")
+		brand = Gtk.Label(label="BcalcOS Action Center")
 		brand.set_halign(Gtk.Align.START)
 		brand.get_style_context().add_class("brand-name")
 		brand_subtitle = Gtk.Label(
@@ -1446,10 +1547,18 @@ class WelcomeApp(Gtk.Window):
 
 		def show_about(menu_item):
 			about = Gtk.AboutDialog(transient_for=self, modal=True)
-			about.set_program_name("BcalcOS Welcome Center")
-			about.set_version("1.5")
+			about.set_program_name("BcalcOS Action Center")
+			about.set_version("2.0")
 			about.set_comments("Part of the BcalcOS Project")
 			about.set_license_type(Gtk.License.GPL_3_0)
+
+			try:
+				about.set_logo(
+					GdkPixbuf.Pixbuf.new_from_file(ABOUT_LOGO_PATH)
+				)
+			except Exception:
+				pass
+
 			about.run()
 			about.destroy()
 
@@ -1941,6 +2050,22 @@ class WelcomeApp(Gtk.Window):
 			)
 			return
 
+		if app_name == "LibreWolf":
+			missing = [
+				name
+				for name in LIBREWOLF_STAGED_FILES
+				if not os.path.isfile(
+					os.path.join(LIBREWOLF_STAGED_DIR, name)
+				)
+			]
+			if missing:
+				self._show_error(
+					"LibreWolf cannot be installed yet: "
+					"run updates first (bcalcos-extra is too old).\n\n"
+					f"Missing staged files: {', '.join(missing)}"
+				)
+				return
+
 		self._set_button_busy(
 			widget,
 			f"Installing {app_name}..."
@@ -1975,34 +2100,26 @@ class WelcomeApp(Gtk.Window):
 
 		try:
 
-			update = subprocess.run(
-				[
-					"pkexec",
-					"apt-get",
-					"update",
-				],
-				check=False,
+			verb = SPECIAL_INSTALL_VERBS.get(
+				app_name,
+				"install",
 			)
 
-			if update.returncode != 0:
-				raise RuntimeError(
-					"Package list update was not completed."
-				)
+			command = ["pkexec", HELPER_PATH, verb]
 
-			install = subprocess.run(
-				[
-					"pkexec",
-					"apt-get",
-					"install",
-					"-y",
-					package,
-				],
+			if verb == "install":
+				command.append(package)
+
+			result = subprocess.run(
+				command,
 				check=False,
+				capture_output=True,
 			)
 
-			if install.returncode != 0:
+			if result.returncode != 0:
 				raise RuntimeError(
 					f"Installation of {app_name} was not completed."
+					+ _helper_error_text(result)
 				)
 
 			GLib.idle_add(
@@ -2033,7 +2150,7 @@ class WelcomeApp(Gtk.Window):
 	):
 
 		if app_name in NOT_REMOVABLE:
-			self._show_error(f"{app_name} cannot be removed from the Welcome Center.")
+			self._show_error(f"{app_name} cannot be removed from the Action Center.")
 			return
 
 		package = PACKAGE_MAP.get(
@@ -2080,38 +2197,29 @@ class WelcomeApp(Gtk.Window):
 
 		try:
 
+			# The helper runs remove + autoremove in one pkexec call;
+			# autoremove stays non-fatal inside the helper and the exit
+			# code reflects the removal itself.
+			verb = SPECIAL_REMOVE_VERBS.get(
+				app_name,
+				"remove",
+			)
+
+			command = ["pkexec", HELPER_PATH, verb]
+
+			if verb == "remove":
+				command.append(package)
+
 			result = subprocess.run(
-				[
-					"pkexec",
-					"apt-get",
-					"remove",
-					"-y",
-					package,
-				],
+				command,
 				check=False,
+				capture_output=True,
 			)
 
 			if result.returncode != 0:
 				raise RuntimeError(
 					f"Removal of {app_name} was not completed."
-				)
-
-			# Clean up orphaned dependencies.
-			# Failure here is non-fatal.
-			autoremove = subprocess.run(
-				[
-					"pkexec",
-					"apt-get",
-					"autoremove",
-					"-y",
-				],
-				check=False,
-			)
-
-			if autoremove.returncode != 0:
-				print(
-					f"WARNING: autoremove failed after "
-					f"removing {app_name}"
+					+ _helper_error_text(result)
 				)
 
 			GLib.idle_add(
@@ -2322,33 +2430,17 @@ class WelcomeApp(Gtk.Window):
 
 		try:
 
+			# update + upgrade in a single pkexec call.
 			result = subprocess.run(
-				[
-					"pkexec",
-					"apt-get",
-					"update",
-				],
+				["pkexec", HELPER_PATH, "update"],
 				check=False,
+				capture_output=True,
 			)
 
 			if result.returncode != 0:
 				raise RuntimeError(
-					"apt-get update failed."
-				)
-
-			result = subprocess.run(
-				[
-					"pkexec",
-					"apt-get",
-					"upgrade",
-					"-y",
-				],
-				check=False,
-			)
-
-			if result.returncode != 0:
-				raise RuntimeError(
-					"apt-get upgrade failed."
+					"System update failed."
+					+ _helper_error_text(result)
 				)
 
 			GLib.idle_add(
@@ -2803,67 +2895,12 @@ class WelcomeApp(Gtk.Window):
 
 		try:
 
-			# Read the existing keyboard configuration.
-			try:
-				with open("/etc/default/keyboard", "r") as f:
-					existing_content = f.read()
-			except Exception as exc:
-				raise RuntimeError(
-					f"Could not read /etc/default/keyboard: {exc}"
-				)
-
-			# Change only the XKBLAYOUT setting and preserve
-			# everything else in the existing file.
-			lines = existing_content.splitlines(
-				keepends=True
-			)
-
-			new_lines = []
-			layout_updated = False
-
-			for line in lines:
-
-				if line.lstrip().startswith("XKBLAYOUT="):
-
-					leading = line[
-						:len(line) - len(line.lstrip())
-					]
-
-					newline = (
-						"\n"
-						if line.endswith("\n")
-						else ""
-					)
-
-					new_lines.append(
-						f'{leading}XKBLAYOUT="{layout_code}"{newline}'
-					)
-
-					layout_updated = True
-
-				else:
-
-					new_lines.append(line)
-
-			# Add XKBLAYOUT if it did not already exist.
-			if not layout_updated:
-
-				new_lines.append(
-					f'XKBLAYOUT="{layout_code}"\n'
-				)
-
-			new_content = "".join(new_lines)
-
-			# Write the preserved configuration via pkexec.
+			# The helper rewrites only the XKBLAYOUT line in
+			# /etc/default/keyboard, preserving all other content.
 			result = subprocess.run(
-				[
-					"pkexec",
-					"/usr/bin/tee",
-					"/etc/default/keyboard",
-				],
-				input=new_content.encode("utf-8"),
-				capture_output=True,
+				["pkexec", HELPER_PATH, "keyboard", layout_code],
 				check=False,
+				capture_output=True,
 			)
 
 			if result.returncode != 0:
@@ -3019,33 +3056,21 @@ class WelcomeApp(Gtk.Window):
 
 			try:
 
-				# Step 1: Create the user account
-				useradd_cmd = ["/usr/sbin/useradd", "-m", "-s", "/bin/bash"]
+				# One pkexec call: the helper runs useradd + chpasswd
+				# (rolling back with userdel if chpasswd fails) as a
+				# single action. The password travels on stdin only and
+				# never appears in any process's command line.
+				command = ["pkexec", HELPER_PATH, "create-user", username]
+
 				if fullname:
-					useradd_cmd.extend(["-c", fullname])
-				useradd_cmd.append(username)
+					command.append(fullname)
 
-				result = subprocess.run(
-					["pkexec"] + useradd_cmd,
-					check=False,
-					capture_output=True,
-				)
-
-				if result.returncode != 0:
-					err_msg = result.stderr.decode("utf-8", errors="replace").strip()
-					if not err_msg:
-						err_msg = result.stdout.decode("utf-8", errors="replace").strip()
-					raise RuntimeError(
-						f"The user account could not be created: {err_msg}"
-					)
-
-				# Step 2: Set the password
 				password_line = (
 					f"{username}:{password}\n"
 				).encode("utf-8")
 
 				result = subprocess.run(
-					["pkexec", "/usr/sbin/chpasswd"],
+					command,
 					input=password_line,
 					check=False,
 					capture_output=True,
@@ -3055,38 +3080,9 @@ class WelcomeApp(Gtk.Window):
 					err_msg = result.stderr.decode("utf-8", errors="replace").strip()
 					if not err_msg:
 						err_msg = result.stdout.decode("utf-8", errors="replace").strip()
-
-					# Remove the newly created account if password setup fails.
-					rollback = subprocess.run(
-						[
-							"pkexec",
-							"/usr/sbin/userdel",
-							"-r",
-							username,
-						],
-						check=False,
-						capture_output=True,
-					)
-
-					if rollback.returncode == 0:
-						raise RuntimeError(
-							"The password could not be set. "
-							"The new user account was removed."
-						)
-
-					rollback_err = rollback.stderr.decode(
-						"utf-8",
-						errors="replace",
-					).strip()
-
 					raise RuntimeError(
-						"The password could not be set, and "
-						"the new user account could not be removed."
-						+ (
-							f" {rollback_err}"
-							if rollback_err
-							else ""
-						)
+						"The user account could not be created."
+						+ (f"\n\n{err_msg}" if err_msg else "")
 					)
 
 				GLib.idle_add(

@@ -9,6 +9,8 @@ distroapps/bcalcos-installer/lib/*    usr/lib/bcalcos-installer/lib
 distroapps/bcalcos-installer/gui/bcalcos-guiinstaller.py    usr/lib/bcalcos-installer/gui/
 distroapps/bcalcos-welcome/bcalcos_welcome   usr/bin/
 distroapps/bcalcos-welcome/bcalcos_wel_detect.py    usr/lib/bcalcos-welcome/
+distroapps/bcalcos-welcome/action-helper.sh    usr/lib/bcalcos-welcome/
+distroapps/bcalcos-welcome/com.bcalcos.actioncenter.policy    usr/share/polkit-1/actions/
 distroapps/marp-pick/marp-pick    usr/bin/
 distroapps/marp-pick/.marprc.json    etc/marp-gui/
 distroapps/marp-pick/theme.css       usr/share/marp-gui/
