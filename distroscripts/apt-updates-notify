@@ -1,29 +1,48 @@
 #!/bin/sh
 #apt-updates-notify
 #daily check for updates
-#v1.4
+#v2.0
 #
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 
-notify_user() {
-    u="$1"
+notify_session() {
+    pid="$1"
     title="$2"
     body="$3"
 
-    uid=$(id -u "$u" 2>/dev/null) || return
-    runtime="/run/user/$uid"
-    bus="$runtime/bus"
+    # Identify the owner of the Xfce session.
+    uid=$(awk '/^Uid:/ {print $2; exit}' \
+        "/proc/$pid/status" 2>/dev/null) || return
 
-    [ -S "$bus" ] || return
+    [ -n "$uid" ] || return
+
+    u=$(getent passwd "$uid" | cut -d: -f1)
+    [ -n "$u" ] || return
+
+    # Read the actual Xfce session environment.
+    session_env=$(tr '\000' '\n' \
+        < "/proc/$pid/environ" 2>/dev/null) || return
+
+    runtime=$(printf '%s\n' "$session_env" |
+        sed -n 's/^XDG_RUNTIME_DIR=//p' | head -n 1)
+
+    bus=$(printf '%s\n' "$session_env" |
+        sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p' | head -n 1)
+
+    display=$(printf '%s\n' "$session_env" |
+        sed -n 's/^DISPLAY=//p' | head -n 1)
+
+    [ -n "$runtime" ] || return
+    [ -n "$bus" ] || return
 
     # Play the notification chime when available.
     if command -v paplay >/dev/null 2>&1 &&
-       [ -r /usr/share/sounds/freedesktop/stereo/message.oga ]; then
-        su - "$u" -c "env XDG_RUNTIME_DIR='$runtime' paplay /usr/share/sounds/freedesktop/stereo/message.oga" 2>/dev/null
+       [ -r /usr/share/sounds/freedesktop/stereo/complete.oga ]; then
+        su - "$u" -c "env XDG_RUNTIME_DIR='$runtime' paplay /usr/share/sounds/freedesktop/stereo/complete.oga" 2>/dev/null
     fi
 
     # Send the desktop notification.
-    su - "$u" -c "env XDG_RUNTIME_DIR='$runtime' DBUS_SESSION_BUS_ADDRESS='unix:path=$bus' notify-send -u normal '$title' '$body'" 2>/dev/null
+    su - "$u" -c "env XDG_RUNTIME_DIR='$runtime' DBUS_SESSION_BUS_ADDRESS='$bus' DISPLAY='$display' notify-send -u normal '$title' '$body'" 2>/dev/null
 }
 
 # Refresh package lists before checking for upgrades.
@@ -33,12 +52,14 @@ if ! apt-get update -qq >/dev/null 2>&1; then
     exit 1
 fi
 
-logged_in_users=$(who | awk '{print $1}' | sort -u)
-[ -n "$logged_in_users" ] || exit 0
-
 apt_count=$(apt list --upgradable 2>/dev/null | awk 'NR>1 && $1!="" {c++} END {print c+0}')
 
-for u in $logged_in_users; do
-    [ "$apt_count" -gt 0 ] && \
-        notify_user "$u" "Apt updates available" "$apt_count package(s) can be upgraded"
-done
+if [ "$apt_count" -gt 0 ]; then
+    for pid in $(ps -eo pid=,comm= |
+        awk '$2 == "xfce4-session" {print $1}'); do
+
+        notify_session "$pid" \
+            "Apt updates available" \
+            "$apt_count package(s) can be upgraded"
+    done
+fi

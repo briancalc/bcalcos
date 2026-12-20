@@ -1,3 +1,10 @@
+bcalcos-base (1.4-11) bobwhite; urgency=medium
+
+  * revise apt-updates-notify
+
+ -- BcalcOS Linux <bcalcos@bcalcos.org>  Sun, 20 Dec 2026 00:00:00 +0000
+
+
 bcalcos-base (1.4-10) bobwhite; urgency=medium
 
   * permission mismatch

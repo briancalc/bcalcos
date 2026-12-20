@@ -137,10 +137,10 @@ For a much more in depth discussion, see the BcalcOS Community posts [BcalcOS In
 
 ### Action Center
 
-BcalcOS includes the BcalcOS Action [nee Welcome] Center, a graphical application that helps users get started with the system.  
+BcalcOS includes the BcalcOS Action Center, a graphical application that helps users get started with the system.  
 
 The Action Center provides access to curated applications, basic system functions, and resource guides.  It makes common tasks available without requiring novice users to immediately learn the command line or search through documentation.<br>
-![BcalcOS Welcome Center](readmeimages/readme-welcomecenter.png)
+![BcalcOS Action Center](readmeimages/readme-actioncenter.png)
 <br>
 ### Custom applications
 
