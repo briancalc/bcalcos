@@ -33,7 +33,7 @@ if [ -z "$PACKAGE" ] || [ -z "$VERSION" ] || [ -z "$UPSTREAM_VERSION" ]; then
     exit 1
 fi
 
-EXPECTED_UPSTREAM_VERSION="4.5.0"
+EXPECTED_UPSTREAM_VERSION="4.5.1"
 
 if [ "$UPSTREAM_VERSION" != "$EXPECTED_UPSTREAM_VERSION" ]; then
     echo "ERROR: This build script is for Marp $EXPECTED_UPSTREAM_VERSION." >&2
@@ -43,7 +43,7 @@ fi
 
 DOWNLOAD_URL="https://github.com/marp-team/marp-cli/releases/download/v${UPSTREAM_VERSION}/marp-cli-v${UPSTREAM_VERSION}-linux.tar.gz"
 
-EXPECTED_SHA256="ae46ff054919dccd20f2402fd1747a2363ab2dc5a652f2d589df211ed5e26d88"
+EXPECTED_SHA256="2fc36a8799450d28fe0c91194c1bc690d487051eae4b81b239b741a7a9a4b7da"
 
 BUILD_ROOT=$(mktemp -d "/tmp/${PACKAGE}-build-XXXXXX")
 SOURCE_DIR="$BUILD_ROOT/${PACKAGE}-${UPSTREAM_VERSION}"
