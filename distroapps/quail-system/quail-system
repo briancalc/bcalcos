@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # quail-system
-# Quail System v1.4
+# Quail System v1.5
 #
 # BcalcOS system information utility.
 #
@@ -40,6 +40,8 @@ COLOR_WHITE = "#FFFFFF"
 FONT_PRIMARY = "Inter"
 FONT_HEADING = "Poppins"
 FONT_MONO = "monospace"
+
+APP_VERSION = "1.5"
 
 BRAND_ICON_PATH = "/usr/share/bcalcosbrand/quail-system-icon.png"
 
@@ -247,7 +249,7 @@ def get_x_server():
             executables.append(known)
 
     # --- 1. The running server identifies itself. ---
-    banner = ""
+    banners = []
 
     for executable in executables:
         try:
@@ -270,6 +272,8 @@ def get_x_server():
             continue
 
         banner = version_output.splitlines()[0].strip()
+
+        banners.append(banner)
 
         if "xlibre" in banner.lower():
             match = re.search(r"([0-9][0-9.]*)", banner)
@@ -301,7 +305,8 @@ def get_x_server():
 
     # --- 3. A server runs but would not identify as XLibre. ---
     # Report its own banner rather than guessing a label.
-    if banner:
+    if banners:
+        banner = banners[0]
         match = re.search(r"^(.*?)\s*([0-9][0-9.]*)\s*$", banner)
 
         if match:
@@ -534,6 +539,8 @@ class QuailSystem:
             family=FONT_PRIMARY,
             size=10
         )
+
+        self.value_widgets = []
 
         self.create_interface()
 
@@ -935,7 +942,7 @@ class QuailSystem:
 
         version = tk.Label(
             body,
-            text="Version 1.4",
+            text=f"Version {APP_VERSION}",
             font=self.font_label,
             fg=COLOR_TEXT_MUTED,
             bg=COLOR_SURFACE
@@ -1006,6 +1013,8 @@ class QuailSystem:
         for widget in self.report_content.winfo_children():
             widget.destroy()
 
+        self.value_widgets = []
+
 
     def add_section(self, title):
 
@@ -1073,6 +1082,10 @@ class QuailSystem:
             row=0,
             column=1,
             sticky="ew"
+        )
+
+        self.value_widgets.append(
+            value_widget
         )
 
         return value_widget
@@ -1212,6 +1225,18 @@ class QuailSystem:
             self.canvas_window,
             width=event.width
         )
+
+        # Wrap value text to the available width instead of
+        # a fixed pixel count.
+        wraplength = max(
+            200,
+            event.width - 220
+        )
+
+        for widget in self.value_widgets:
+            widget.configure(
+                wraplength=wraplength
+            )
 
 
 # ============================================================

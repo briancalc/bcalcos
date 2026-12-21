@@ -715,7 +715,7 @@ def _xf_member_list(entries, old, new):
     out = []
     for e in entries:
         e = e.strip()
-        if "(" in e or '"' in e or "\\\\" in e:
+        if "(" in e or '"' in e or "\\" in e:
             raise SanitizePersonalError("malformed list member %r, refusing" % e)
         out.append(_xf_token(e, old, new))
     return out
@@ -861,7 +861,7 @@ def _xf_runas_spec(rest, old, new):
     else:
         group_tokens = [t.strip() for t in group_part.split(",") if t.strip()]
         for g in group_tokens:
-            if "(" in g or '"' in g or "\\\\" in g:
+            if "(" in g or '"' in g or "\\" in g:
                 raise SanitizePersonalError("malformed runas group member %r, refusing" % g)
         inner_out = ", ".join(kept_users) + ":" + ", ".join(group_tokens)
     return head + "=" + gap + "(" + inner_out + ")" + tail
@@ -871,7 +871,7 @@ def xf_sudoers_line(ln, old, new):
     s = ln.strip()
     if not s or (s.startswith("#") and not s[1:2].isdigit()):
         return ln
-    if s.endswith("\\\\"):
+    if s.endswith("\\"):
         raise SanitizePersonalError("sudoers backslash-continued line, refusing: %r" % ln)
     body, comment = _split_comment(ln)
     stripped = body.strip()

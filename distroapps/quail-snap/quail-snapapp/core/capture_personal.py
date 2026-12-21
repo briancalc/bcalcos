@@ -3,7 +3,9 @@ import subprocess
 
 from core import workspace as ws
 
-RSYNC_FLAGS = ("-aAXH", "--numeric-ids", "--one-file-system")
+# --sparse: don't materialize sparse files (VM images etc.) at full apparent
+# size in the workspace; they then occupy only their real blocks on disk.
+RSYNC_FLAGS = ("-aAXH", "--numeric-ids", "--one-file-system", "--sparse")
 
 RSYNC_VANISHED_EXIT = 24
 RSYNC_MAX_ATTEMPTS = 3

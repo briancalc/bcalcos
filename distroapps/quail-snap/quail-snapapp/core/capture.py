@@ -1,7 +1,9 @@
 import os
 import subprocess
 
-RSYNC_FLAGS = ("-aAXH", "--numeric-ids", "--one-file-system")
+# --sparse: don't materialize sparse files (VM images etc.) at full apparent
+# size in the workspace; they then occupy only their real blocks on disk.
+RSYNC_FLAGS = ("-aAXH", "--numeric-ids", "--one-file-system", "--sparse")
 
 RSYNC_VANISHED_EXIT = 24
 
@@ -56,7 +58,10 @@ def capture(workspace, export_root, source="/", dry_run=False):
     if not workspace.contains(dest):
         raise CaptureError(-1, "destination outside workspace: " + dest)
     os.makedirs(dest, exist_ok=True)
-    cmd = build_rsync_command(source, dest, workspace.path, export_root, dry_run=dry_run)
+    # Exclude the whole workspace root (not just this workspace's subdir) so
+    # the build lock and diagnostic logs never land in the staged rootfs.
+    ws_root = os.path.dirname(workspace.path.rstrip("/"))
+    cmd = build_rsync_command(source, dest, ws_root, export_root, dry_run=dry_run)
     proc = subprocess.run(cmd, capture_output=True, text=True)
     if proc.returncode == RSYNC_VANISHED_EXIT:
         raise CaptureError(proc.returncode,

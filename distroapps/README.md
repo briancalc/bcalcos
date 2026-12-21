@@ -126,15 +126,14 @@ Can be run via application menu under BcalcOS category.
 
 ## 10. Quail Snap 
 
-Name:  quail-snap **ALPHA**
+Name:  quail-snap **BETA**
 
 Location:  /usr/bin/quail-snap
 
 Application for creating snapshots of your BcalcOS system.
-This is an Alpha release with all that implies.
-- Distributable ISO works well in testing (~3 to 5 minutes)
-- Personal ISO works works OK in testing (~12 to 15 minutes)
-- Instructions on use to follow
+This is an BETA release with all that implies.
+- Distributable ISO works well in testing 
+- Personal ISO works works OK in testing 
 
 Dependencies:  live-boot, live-config, memtest86+
 

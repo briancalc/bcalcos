@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 #qual_calc.py
-#v1.4
+#v1.5
 
 
 import tkinter as tk
@@ -54,7 +54,7 @@ BUTTON_PAD_Y = 4
 
 TITLE_FONT_SIZE = 17
 
-APP_VERSION = "1.4"
+APP_VERSION = "1.5"
 
 
 # ============================================================
@@ -324,6 +324,7 @@ class QuailCalculator:
 
             ("0", 4, 0, "number"),
             (".", 4, 1, "decimal"),
+            ("±", 4, 2, "sign"),
             ("☰", 4, 3, "menu"),
         ]
 
@@ -404,6 +405,13 @@ class QuailCalculator:
             bg = COLOR_SURFACE_ALT
             fg = COLOR_TEXT_MUTED
             hover = COLOR_PRIMARY_LIGHT_LIGHT
+
+        elif kind == "sign":
+
+            bg = COLOR_SURFACE_ALT
+            fg = COLOR_PRIMARY_DARK
+            hover = COLOR_PRIMARY_LIGHT_LIGHT
+            border = COLOR_BORDER_GOLD
 
         elif kind == "equals":
 
@@ -598,7 +606,25 @@ class QuailCalculator:
 
         if char == "-":
 
-            self.choose_operation("−")
+            raw = self.display_value.replace(
+                ",",
+                ""
+            )
+
+            # At the start of a new number the minus key
+            # enters a negative value; after a number it
+            # is the subtraction operator.
+            if self.start_new_number and (
+                self.operation is not None
+                or raw == "0"
+            ):
+
+                self.toggle_sign()
+
+            else:
+
+                self.choose_operation("−")
+
             return "break"
 
         if char == "*":
@@ -652,6 +678,10 @@ class QuailCalculator:
         elif value == "⌫":
 
             self.backspace()
+
+        elif value == "±":
+
+            self.toggle_sign()
 
         elif value in ("+", "−", "×", "÷"):
 
@@ -711,6 +741,10 @@ class QuailCalculator:
             if raw == "0":
 
                 self.display_value = digit
+
+            elif raw == "-0":
+
+                self.display_value = "-" + digit
 
             else:
 
@@ -788,7 +822,7 @@ class QuailCalculator:
                 if result is not None:
                     self.first_number = result
 
-            except ZeroDivisionError:
+            except ArithmeticError:
 
                 self.display_value = "Error"
 
@@ -835,10 +869,7 @@ class QuailCalculator:
             self.operation = None
             self.start_new_number = True
 
-        except (
-            InvalidOperation,
-            ZeroDivisionError
-        ):
+        except ArithmeticError:
 
             self.display_value = "Error"
 
@@ -957,14 +988,60 @@ class QuailCalculator:
         self.update_display()
 
     # ========================================================
+    # TOGGLE SIGN
+    # ========================================================
+
+    def toggle_sign(self):
+
+        if self.display_value == "Error":
+
+            self.clear()
+
+            return
+
+        raw = self.display_value.replace(
+            ",",
+            ""
+        )
+
+        if self.start_new_number and (
+            self.operation is not None
+            or raw == "0"
+        ):
+
+            # Begin entering a negative number.
+            self.display_value = "-"
+
+            self.start_new_number = False
+
+        elif raw.startswith("-"):
+
+            self.display_value = self.add_commas(
+                raw[1:]
+            )
+
+        else:
+
+            self.display_value = self.add_commas(
+                "-" + raw
+            )
+
+        self.update_display()
+
+    # ========================================================
     # DECIMAL CONVERSION
     # ========================================================
 
     def to_decimal(self, value):
 
-        return Decimal(
-            value.replace(",", "")
-        )
+        raw = value.replace(",", "")
+
+        # A bare minus (or empty value) means zero.
+        if raw in ("", "-", "-."):
+
+            return Decimal("0")
+
+        return Decimal(raw)
 
     # ========================================================
     # ADD COMMAS
@@ -994,17 +1071,26 @@ class QuailCalculator:
             integer_part = value
             decimal_part = None
 
-        if integer_part == "":
+        if not integer_part.isdigit():
 
             integer_part = "0"
 
-        try:
+        # Insert commas every three digits from the right.
+        # Done by hand so arbitrarily long numbers are not
+        # limited by Python's int-to-string conversion limit.
+        grouped = ""
 
-            integer_part = f"{int(integer_part):,}"
+        while len(integer_part) > 3:
 
-        except ValueError:
+            grouped = (
+                ","
+                + integer_part[-3:]
+                + grouped
+            )
 
-            integer_part = "0"
+            integer_part = integer_part[:-3]
+
+        integer_part = integer_part + grouped
 
         if decimal_part is not None:
 
@@ -1105,33 +1191,41 @@ class QuailCalculator:
                 - 80
             )
 
+        # One reusable font object instead of allocating
+        # a new one for every size tested.
+        if not hasattr(
+            self,
+            "display_font"
+        ):
+
+            self.display_font = tkfont.Font(
+                family=FONT_MONO,
+                size=DISPLAY_FONT_SIZE
+            )
+
         font_size = DISPLAY_FONT_SIZE
 
         while font_size > DISPLAY_MIN_FONT_SIZE:
 
-            test_font = tkfont.Font(
-                family=FONT_MONO,
+            self.display_font.configure(
                 size=font_size
             )
 
-            width = test_font.measure(
-                text
-            )
-
-            if width <= available_width:
+            if self.display_font.measure(text) <= available_width:
 
                 break
 
             font_size -= 1
 
+        self.display_font.configure(
+            size=font_size
+        )
+
         self.display.configure(
 
             text=text,
 
-            font=(
-                FONT_MONO,
-                font_size
-            ),
+            font=self.display_font,
 
             anchor="e",
 

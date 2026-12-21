@@ -626,7 +626,7 @@ def _split_comment(ln):
 
 def _scrub_member_list(entries, creator, uid):
     for e in entries:
-        if "(" in e or '"' in e or "\\\\" in e:
+        if "(" in e or '"' in e or "\\" in e:
             raise SanitizeError("malformed sudoers list member %r, refusing" % e)
         t = e.lstrip("!")
         if uid is None and t.startswith("#") and t[1:].isdigit():
@@ -640,7 +640,7 @@ def _scrub_sudoers_line(ln, creator, uid):
     s = ln.strip()
     if not s or (s.startswith("#") and not s[1:2].isdigit()):
         return ln, "keep"
-    if s.endswith("\\\\"):
+    if s.endswith("\\"):
         raise SanitizeError("sudoers backslash-continued line, refusing to parse: %r" % ln)
     body, comment = _split_comment(ln)
     stripped = body.strip()

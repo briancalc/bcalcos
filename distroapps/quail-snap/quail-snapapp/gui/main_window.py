@@ -346,8 +346,12 @@ class MainWindow:
                 # build_iso.py resolves the invoking user from SUDO_UID in the
                 # inherited environment, so the child env must be a copy of
                 # os.environ, never a scrubbed one.
+                build_iso_py = os.path.join(
+                    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                    "build_iso.py",
+                )
                 proc = subprocess.Popen(
-                    [sys.executable, "/usr/lib/quail-snapapp/build_iso.py"],
+                    [sys.executable, build_iso_py],
                     stdout=subprocess.PIPE,
                     stderr=subprocess.STDOUT,
                     text=True,

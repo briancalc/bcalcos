@@ -5,7 +5,7 @@ import subprocess
 import sys
 import time
 
-sys.path.insert(0, "/opt/quail_snapapp")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from core import workspace, preflight, capture, home, brand, sanitize
 from core import initramfs, squashfs, bootloader, iso_builder, verify
@@ -32,6 +32,28 @@ def _prepare_export_dir(pw):
     os.chown(EXPORT_DIR, pw.pw_uid, pw.pw_gid)
 
 
+def _open_exclusive(path, mode):
+    # EXPORT_DIR is owned by the invoking user, so a pre-existing symlink there
+    # must never be followed: O_EXCL fails if anything already exists and
+    # O_NOFOLLOW refuses to open through a symlink.
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    return os.open(path, flags, mode)
+
+
+def _copy_exclusive(src, dest, mode=0o644):
+    out_fd = _open_exclusive(dest, mode)
+    try:
+        dst_fh = os.fdopen(out_fd, "wb")
+    except BaseException:
+        os.close(out_fd)
+        raise
+    try:
+        with open(src, "rb") as src_fh:
+            shutil.copyfileobj(src_fh, dst_fh)
+    finally:
+        dst_fh.close()
+
+
 def export_iso(iso_path):
     created = []
     try:
@@ -54,13 +76,16 @@ def export_iso(iso_path):
             raise RuntimeError("export destination already exists, refusing to overwrite: "
                                + dest_iso)
         created.append(dest_iso)
-        shutil.copy2(iso_path, dest_iso)
+        _copy_exclusive(iso_path, dest_iso)
         os.chown(dest_iso, pw.pw_uid, pw.pw_gid)
         if verify.sha256_file(dest_iso) != digest:
             raise RuntimeError("exported ISO digest does not match workspace digest")
         created.append(dest_sidecar)
-        with open(dest_sidecar, "w") as fh:
-            fh.write("%s  %s\n" % (digest, iso_name))
+        side_fd = _open_exclusive(dest_sidecar, 0o644)
+        try:
+            os.write(side_fd, ("%s  %s\n" % (digest, iso_name)).encode())
+        finally:
+            os.close(side_fd)
         os.chown(dest_sidecar, pw.pw_uid, pw.pw_gid)
         proc = subprocess.run(["sha256sum", "-c", sidecar_name],
                               cwd=EXPORT_DIR, capture_output=True, text=True)
@@ -103,9 +128,17 @@ def main():
         brand.assert_required_brand_files(w)
         squashfs.build_squashfs(w, version)
         bootloader.build_boot_tree(w)
-        iso = iso_builder.build_iso(w)
+        # Release the staged rootfs before writing the ISO (only the MBR
+        # template is still needed from it) to keep peak disk usage down.
+        mbr_template = iso_builder.stage_mbr_template(w)
+        workspace.remove_subtree(w, "staging/rootfs")
+        print("released staged rootfs before ISO build")
+        iso = iso_builder.build_iso(w, mbr_template=mbr_template)
         print("ISO:", iso)
         print(verify.verify_iso(iso))
+        # The squashfs/boot tree is only needed until the ISO is verified.
+        workspace.remove_subtree(w, "staging/iso")
+        print("released squashfs/boot tree before export")
         exported = export_iso(iso)
         print("exported:", exported)
     finally:

@@ -1,7 +1,6 @@
 import atexit
 import os
 import signal
-import stat
 import subprocess
 import sys
 import threading
@@ -51,54 +50,35 @@ def _release_mounts_under(path, mounts_path="/proc/mounts"):
             _umount(mp, lazy=True)
 
 
-def _retain(ws, reason):
-    if os.path.isdir(ws.path) and not os.path.islink(ws.path):
+def _protect_leftover(path):
+    # If a wipe fails the data is still on disk; at least keep other users out
+    # of it. The Personal build never deliberately retains a workspace.
+    if os.path.isdir(path) and not os.path.islink(path):
         try:
-            os.chmod(ws.path, 0o700)
+            os.chmod(path, 0o700)
         except OSError:
             pass
-    print("SECURE CLEANUP UNSUCCESSFUL: %s: %s" % (reason, ws.path), file=sys.stderr)
 
 
-def _retain_for_inspection(ws, reason):
-    if os.path.islink(ws.path) or not os.path.isdir(ws.path):
-        print("WARNING: retained workspace path %s is missing, a symlink, or not a "
-              "directory; mode 0700 NOT confirmed" % ws.path, file=sys.stderr)
-        print("WORKSPACE RETAINED (0700 NOT confirmed): %s: %s" % (reason, ws.path),
-              file=sys.stderr)
-        return False
-    try:
-        os.chmod(ws.path, 0o700)
-        mode = stat.S_IMODE(os.lstat(ws.path).st_mode)
-        if mode != 0o700:
-            raise OSError("mode is %04o after chmod" % mode)
-    except OSError as exc:
-        print("WARNING: retained workspace %s is not confirmed at mode 0700 (%s); "
-              "its contents may be readable by others" % (ws.path, exc),
-              file=sys.stderr)
-        print("WORKSPACE RETAINED (0700 NOT confirmed): %s: %s" % (reason, ws.path),
-              file=sys.stderr)
-        return False
-    print("WORKSPACE RETAINED FOR INSPECTION (0700): %s: %s" % (reason, ws.path),
-          file=sys.stderr)
-    return True
-
-
-def _wipe_or_retain(ws, mounts_path="/proc/mounts", retain=False):
+def _wipe(ws, mounts_path="/proc/mounts"):
     root = os.path.realpath(ws.path)
     _release_mounts_under(root, mounts_path)
     if has_mount_under(root, mounts_path):
-        _retain(ws, "live mount(s) remain under retained workspace")
+        print("SECURE CLEANUP FAILED: live mount(s) remain under %s" % ws.path,
+              file=sys.stderr)
+        _protect_leftover(ws.path)
         return False
-    if retain:
-        return _retain_for_inspection(ws, "failed Personal build")
     try:
         ws.cleanup_strict()
     except OSError as exc:
-        _retain(ws, "workspace deletion failed: %s" % exc)
+        print("SECURE CLEANUP FAILED: cannot delete %s: %s" % (ws.path, exc),
+              file=sys.stderr)
+        _protect_leftover(ws.path)
         return False
     if os.path.lexists(ws.path):
-        _retain(ws, "workspace still present after cleanup")
+        print("SECURE CLEANUP FAILED: %s still present after cleanup" % ws.path,
+              file=sys.stderr)
+        _protect_leftover(ws.path)
         return False
     return True
 
@@ -106,8 +86,7 @@ def _wipe_or_retain(ws, mounts_path="/proc/mounts", retain=False):
 def _cleanup_all_personal(mounts_path="/proc/mounts"):
     for ws in list(_personal_workspaces):
         try:
-            _release_mounts_under(ws.path, mounts_path)
-            _retain_for_inspection(ws, "application shutdown before build finalization")
+            _wipe(ws, mounts_path)
         except OSError as exc:
             print("WARNING: personal workspace cleanup failed for %s: %s"
                   % (ws.path, exc), file=sys.stderr)
@@ -146,13 +125,17 @@ def create_personal_workspace(root=None):
     except BaseException:
         lock.release()
         raise
+    # Personal workspaces are tracked only in _personal_workspaces; the
+    # generic workspace._cleanup_all atexit handler must never touch them.
+    if ws in workspace._workspaces:
+        workspace._workspaces.remove(ws)
     _personal_workspaces.append(ws)
     return ws, lock
 
 
-def finalize_personal(ws, lock=None, mounts_path="/proc/mounts", retain=False):
+def finalize_personal(ws, lock=None, mounts_path="/proc/mounts"):
     try:
-        return _wipe_or_retain(ws, mounts_path, retain=retain)
+        return _wipe(ws, mounts_path)
     finally:
         if ws in _personal_workspaces:
             _personal_workspaces.remove(ws)

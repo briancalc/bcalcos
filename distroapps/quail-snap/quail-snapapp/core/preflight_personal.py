@@ -23,6 +23,11 @@ ISOLINUX_FILE_CANDIDATES = {
 }
 HOME_SOURCE = "/home"
 SPACE_FACTOR = 2
+# Post-capture, the staged tree is already on disk, and the build releases it
+# before writing the ISO and releases the squashfs/boot tree before export, so
+# nothing after this check ever needs more than one staged-tree worth of
+# additional output on top of what is already staged.
+POST_CAPTURE_SPACE_FACTOR = 1
 SPACE_FLOOR_BYTES = 2 * 1024 ** 3
 GPG_CIPHER_TOKEN = "AES256"
 
@@ -161,13 +166,16 @@ def _nearest_existing_dir(path):
 
 
 def _tree_size_strict(path):
+    # Measure real disk usage (allocated blocks), not apparent size: a staged
+    # tree can contain hardlinked or sparse files whose per-entry st_size sum
+    # far exceeds the space they actually occupy (matches what du reports).
     def onerr(err):
         raise err
     total = 0
     for dirpath, _dirnames, filenames in os.walk(path, followlinks=False, onerror=onerr):
         for name in filenames:
             full = os.path.join(dirpath, name)
-            total += os.lstat(full).st_size
+            total += os.lstat(full).st_blocks * 512
     return total
 
 
@@ -176,6 +184,7 @@ def check_disk_space_initial(workspace_root=None):
     try:
         root_stat = os.statvfs("/")
         used_root = _used_bytes(root_stat)
+        used_home = _used_bytes(os.statvfs(HOME_SOURCE))
         required = SPACE_FACTOR * used_root + SPACE_FLOOR_BYTES
         ws_dir = workspace_root if os.path.isdir(workspace_root) \
             else _nearest_existing_dir(workspace_root)
@@ -183,11 +192,11 @@ def check_disk_space_initial(workspace_root=None):
         available = ws_stat.f_bavail * ws_stat.f_frsize
     except OSError as exc:
         return CheckResult("disk space (initial)", FAIL, "cannot measure: %s" % exc)
-    detail = ("planning estimate (not a guaranteed bound): need ~%s "
-              "[%d x used(/) + %s; only the creator's /home is captured, and the "
+    detail = ("planning estimate (not a guaranteed bound): used(/) ~%s; used(/home) ~%s; "
+              "need ~%s [%d x used(/) + %s; only the creator's /home is captured, and the "
               "post-capture check re-measures the staged tree] on %s, available %s"
-              % (_fmt_size(required), SPACE_FACTOR, _fmt_size(SPACE_FLOOR_BYTES),
-                 ws_dir, _fmt_size(available)))
+              % (_fmt_size(used_root), _fmt_size(used_home), _fmt_size(required), SPACE_FACTOR,
+                 _fmt_size(SPACE_FLOOR_BYTES), ws_dir, _fmt_size(available)))
     if available < required:
         return CheckResult("disk space (initial)", FAIL, detail)
     return CheckResult("disk space (initial)", OK, detail)
@@ -203,11 +212,12 @@ def check_space_after_capture(staged_rootfs, workspace_root=None):
         available = ws_stat.f_bavail * ws_stat.f_frsize
     except OSError as exc:
         return CheckResult("disk space (post-capture)", FAIL, "cannot measure: %s" % exc)
-    required = SPACE_FACTOR * measured + SPACE_FLOOR_BYTES
+    required = POST_CAPTURE_SPACE_FACTOR * measured + SPACE_FLOOR_BYTES
     detail = ("staged tree %s; planning estimate (not a guaranteed bound): need ~%s "
-              "on %s, available %s"
-              % (_fmt_size(measured), _fmt_size(required), ws_dir,
-                 _fmt_size(available)))
+              "[%d x staged tree + %s; the staged rootfs is released before the ISO "
+              "build and the squashfs/boot tree before export] on %s, available %s"
+              % (_fmt_size(measured), _fmt_size(required), POST_CAPTURE_SPACE_FACTOR,
+                 _fmt_size(SPACE_FLOOR_BYTES), ws_dir, _fmt_size(available)))
     if available < required:
         return CheckResult("disk space (post-capture)", FAIL, detail)
     return CheckResult("disk space (post-capture)", OK, detail)

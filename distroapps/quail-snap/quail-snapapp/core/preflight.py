@@ -152,9 +152,13 @@ def check_disk_space(workspace_root):
         return CheckResult("disk space", WARN, "cannot stat filesystem: %s" % exc)
     if available < required:
         return CheckResult("disk space", FAIL,
-                           "need ~%s on %s, have %s" % (_fmt_size(required), workspace_root, _fmt_size(available)))
+                           "used(/) ~%s; need ~%s on %s, have %s"
+                           % (_fmt_size(used), _fmt_size(required), workspace_root,
+                              _fmt_size(available)))
     return CheckResult("disk space", OK,
-                       "need ~%s (heuristic), have %s on %s" % (_fmt_size(required), _fmt_size(available), workspace_root))
+                       "used(/) ~%s; need ~%s (heuristic), have %s on %s"
+                       % (_fmt_size(used), _fmt_size(required), _fmt_size(available),
+                          workspace_root))
 
 
 def _probe_writable(workspace_root):

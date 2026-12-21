@@ -65,7 +65,7 @@ def _report_size(label, path):
 
 def _cleanup_reason(cleanup_error):
     if cleanup_error is None:
-        return "workspace retained at 0700"
+        return "workspace could not be securely removed"
     return "%s: %s" % (type(cleanup_error).__name__, cleanup_error)
 
 
@@ -165,7 +165,7 @@ def _assert_personal_iso_command(cmd, iso_dir):
             "the source directory %s" % iso_dir)
 
 
-def _build_iso_personal(ws_obj, output=None, modification_date=None):
+def _build_iso_personal(ws_obj, output=None, modification_date=None, mbr_template=None):
     iso_dir = os.path.join(ws_obj.path, "staging", "iso")
     if not os.path.isdir(iso_dir):
         raise iso_builder.IsoBuildError("ISO tree missing: " + iso_dir)
@@ -175,7 +175,8 @@ def _build_iso_personal(ws_obj, output=None, modification_date=None):
         raise iso_builder.IsoBuildError("output outside workspace: " + output)
     if os.path.lexists(output):
         ws_obj.remove(output)
-    mbr_template = os.path.join(ws_obj.path, "staging", "rootfs", iso_builder.ISOHDPFX_REL)
+    if mbr_template is None:
+        mbr_template = os.path.join(ws_obj.path, "staging", "rootfs", iso_builder.ISOHDPFX_REL)
     if not os.path.isfile(mbr_template):
         raise iso_builder.IsoBuildError("isohdpfx.bin not found in staged system, "
                                         "expected at: " + mbr_template)
@@ -237,6 +238,8 @@ def build_personal(passphrase_fd, workspace_root=None, export_dir=EXPORT_DIR):
         san.verify_preservation(ws_obj, creator)
         print("preservation verification: OK")
         clock.mark("preservation verification")
+        # The capture reference embeds host account files; nothing needs it now.
+        wsp.workspace.remove_subtree(ws_obj, san.CAPTURE_REFERENCE_NAME)
         initrd, version = initramfs.build_initramfs(ws_obj, release=kernel_version)
         initrd_check = initramfs.verify_initramfs(initrd, version)
         if not initrd_check:
@@ -263,7 +266,13 @@ def build_personal(passphrase_fd, workspace_root=None, export_dir=EXPORT_DIR):
         clock.mark("boot tree")
         _verify_kernel_at_stage("after boot-tree construction", iso_live_kernel,
                                 kernel_ref_digest)
-        iso = _build_iso_personal(ws_obj)
+        # The staged rootfs is only needed through the boot tree; stage the MBR
+        # template out and release the tree before writing the ISO so the peak
+        # stays at staged + squashfs instead of staged + squashfs + ISO.
+        mbr_template = iso_builder.stage_mbr_template(ws_obj)
+        wsp.workspace.remove_subtree(ws_obj, "staging/rootfs")
+        print("released staged rootfs before ISO build")
+        iso = _build_iso_personal(ws_obj, mbr_template=mbr_template)
         print("ISO:", iso)
         clock.mark("ISO build")
         _report_size("ISO image", iso)
@@ -277,6 +286,9 @@ def build_personal(passphrase_fd, workspace_root=None, export_dir=EXPORT_DIR):
             raise PersonalBuildError("ISO verification returned an unsuccessful result")
         print(iso_check)
         clock.mark("ISO verify")
+        # The squashfs/boot tree is only needed until the ISO is verified.
+        wsp.workspace.remove_subtree(ws_obj, "staging/iso")
+        print("released squashfs/boot tree before encrypted export")
         gnupg_home = os.path.join(ws_obj.path, GPG_HOME_NAME)
         exported = exp.export(ws_obj, iso, passphrase_fd, timestamp,
                               export_dir=export_dir, gnupg_home=gnupg_home)
@@ -286,7 +298,7 @@ def build_personal(passphrase_fd, workspace_root=None, export_dir=EXPORT_DIR):
     finally:
         if ws_obj is not None:
             try:
-                cleanup_ok = wsp.finalize_personal(ws_obj, lock, retain=False)
+                cleanup_ok = wsp.finalize_personal(ws_obj, lock)
             except BaseException as exc:
                 cleanup_ok = False
                 cleanup_error = exc

@@ -1,4 +1,6 @@
+import hashlib
 import os
+import shutil
 import subprocess
 import time
 
@@ -8,6 +10,31 @@ ISOHDPFX_REL = os.path.join("usr", "lib", "ISOLINUX", "isohdpfx.bin")
 
 class IsoBuildError(Exception):
     pass
+
+
+def _sha256_file(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def stage_mbr_template(workspace):
+    # Copy the staged isohdpfx.bin out of the staged rootfs so the rootfs tree
+    # can be released before the ISO is written (peak-space reduction).
+    src = os.path.join(workspace.path, "staging", "rootfs", ISOHDPFX_REL)
+    if os.path.islink(src) or not os.path.isfile(src):
+        raise IsoBuildError("isohdpfx.bin not found in staged system, expected at: " + src)
+    dest = os.path.join(workspace.path, "staging", "isohdpfx.bin")
+    if not workspace.contains(dest):
+        raise IsoBuildError("staged MBR template outside workspace: " + dest)
+    if os.path.lexists(dest):
+        workspace.remove(dest)
+    shutil.copyfile(src, dest)
+    if _sha256_file(dest) != _sha256_file(src):
+        raise IsoBuildError("staged MBR template copy digest mismatch: " + dest)
+    return dest
 
 
 def build_iso_command(iso_dir, output, mbr_template, modification_date=None):
@@ -34,7 +61,7 @@ def build_iso_command(iso_dir, output, mbr_template, modification_date=None):
     ]
 
 
-def build_iso(workspace, output=None, modification_date=None):
+def build_iso(workspace, output=None, modification_date=None, mbr_template=None):
     iso_dir = os.path.join(workspace.path, "staging", "iso")
     if not os.path.isdir(iso_dir):
         raise IsoBuildError("ISO tree missing: " + iso_dir)
@@ -44,7 +71,8 @@ def build_iso(workspace, output=None, modification_date=None):
         raise IsoBuildError("output outside workspace: " + output)
     if os.path.lexists(output):
         workspace.remove(output)
-    mbr_template = os.path.join(workspace.path, "staging", "rootfs", ISOHDPFX_REL)
+    if mbr_template is None:
+        mbr_template = os.path.join(workspace.path, "staging", "rootfs", ISOHDPFX_REL)
     if not os.path.isfile(mbr_template):
         raise IsoBuildError("isohdpfx.bin not found in staged system, expected at: "
                             + mbr_template)

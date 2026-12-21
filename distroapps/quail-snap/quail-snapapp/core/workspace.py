@@ -229,11 +229,13 @@ def find_stale_workspaces(root=None):
 
 
 def _tree_size(path):
+    # Allocated blocks, not apparent size, so hardlinked/sparse files are not
+    # over-counted (matches du).
     total = 0
     for dirpath, _dirnames, filenames in os.walk(path):
         for name in filenames:
             try:
-                total += os.lstat(os.path.join(dirpath, name)).st_size
+                total += os.lstat(os.path.join(dirpath, name)).st_blocks * 512
             except OSError:
                 pass
     return total
@@ -292,3 +294,15 @@ def reclaim_stale_all(root, names, mounts_path="/proc/mounts"):
         except ValueError as exc:
             refused.append("%s (%s)" % (name, exc))
     return removed, refused
+
+
+def remove_subtree(ws, rel):
+    # Stage-wise cleanup: drop a file or directory tree inside the workspace
+    # once a build stage no longer needs it, to keep peak disk usage low.
+    target = os.path.join(ws.path, rel)
+    if not ws.contains(target):
+        raise WorkspaceError("refusing to remove path outside workspace: " + target)
+    if os.path.islink(target):
+        raise WorkspaceError("symlinked staging path, refusing: " + target)
+    ws.remove(target)
+    return target
