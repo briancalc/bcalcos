@@ -132,7 +132,7 @@ Location:  /usr/bin/quail-snap
 
 Application for creating snapshots of your BcalcOS system.
 This is an BETA release with all that implies.
-- Distributable ISO works well in testing 
+- Distributable ISO well in testing 
 - Personal ISO works works OK in testing 
 
 Dependencies:  live-boot, live-config, memtest86+
