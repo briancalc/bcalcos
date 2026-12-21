@@ -1,3 +1,10 @@
+qownnotes (26.12.10-1) bobwhite; urgency=medium
+
+  * New upstream release 26.12.10.
+
+ -- BcalcOS Linux <bcalcos@bcalcos.org>  Mon, 21 Dec 2026 00:00:00 +0000
+
+
 qownnotes (26.8.11-1) bobwhite; urgency=medium
 
   * Initial BcalcOS QOwnNotes package.

@@ -33,7 +33,7 @@ if [ -z "$PACKAGE" ] || [ -z "$VERSION" ] || [ -z "$UPSTREAM_VERSION" ]; then
     exit 1
 fi
 
-EXPECTED_UPSTREAM_VERSION="26.8.11"
+EXPECTED_UPSTREAM_VERSION="26.12.10"
 
 if [ "$UPSTREAM_VERSION" != "$EXPECTED_UPSTREAM_VERSION" ]; then
     echo "ERROR: This build script is for QOwnNotes $EXPECTED_UPSTREAM_VERSION." >&2
@@ -41,7 +41,7 @@ if [ "$UPSTREAM_VERSION" != "$EXPECTED_UPSTREAM_VERSION" ]; then
     exit 1
 fi
 
-EXPECTED_SHA256="d80aae760e20fb092b406cbc76f3f7fc2bd946c5597df6a3f132d31107f56a87"
+EXPECTED_SHA256="783052b5a4181e4c55a0bcb1bd6aec8c048c6d346a0eb468f661f2ec3969b9db"
 
 DOWNLOAD_URL="https://github.com/pbek/QOwnNotes/releases/download/v${UPSTREAM_VERSION}/qownnotes-${UPSTREAM_VERSION}.tar.xz"
 
