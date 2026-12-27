@@ -1,7 +1,7 @@
 # Readme Contents
 
 1. [Contents](#1-content)
-2. [Release 1.4.5](#release-1.4.5)
+2. [Release 1.5](#release-1.5)
 3. [Release 1.4](#release-1.4)
 4. [Release 1.3.5](#release-1.3.5)
 5. [Release 1.3](#release-1.3)
@@ -16,9 +16,9 @@ Brief comments on release changes.
 
 ---
 
-## 2. Release 1.4.5 (to be released EOY 2026)
+## 2. Release 1.5 (to be released EOY 2026)
 
-- BcalcOS 1.4.5 package release.
+- BcalcOS 1.5 package release.
 - custom Quail Snap used to build ISO; replaces Refractasnapshot
 - Welcome Center renamed Action Center
 - new applications and functionality added to Action Center

@@ -1,7 +1,7 @@
 [Desktop Entry]
-Version=1.0
+Version=1.5
 Type=Application
-Name=BcalcOS Welcome
+Name=BcalcOS Action Center
 Exec=/usr/bin/bcalcos_welcome
 Icon=/usr/share/bcalcosbrand/standing.icon
 Terminal=false
