@@ -16,13 +16,16 @@ Brief comments on release changes.
 
 ---
 
-## 2. Release 1.5 (to be released EOY 2026)
+## 2. Release 1.5 (to be released EOM Jan 2027)
 
 - BcalcOS 1.5 package release.
-- custom Quail Snap used to build ISO; replaces Refractasnapshot
-- Welcome Center renamed Action Center
+- Action Center replaces Welcome Center
+- LibreWolf browser install offered via the Action Center
+- Quail Snap: create your own ISO
+- BcalcOS built using Quail Snap; Refractasnapshot retired
+- package & maintain upstream XLibre for distribution via BcalcOS repo
+- minor updates to other Quail applications
 - new applications and functionality added to Action Center
-- continue to declutter ISO  
 
 ---
 
