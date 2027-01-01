@@ -1,0 +1,15 @@
+[Desktop Entry]
+Name=File Search
+GenericName=File search
+Comment=
+Keywords=files;find;locate;lookup;search;
+Categories=GNOME;GTK;Utility;
+Exec=catfish %f
+Icon=org.xfce.catfish
+Terminal=false
+Type=Application
+MimeType=inode/directory;
+StartupWMClass=catfish
+X-XFCE-Source=file:///usr/share/applications/org.xfce.Catfish.desktop
+Path=
+StartupNotify=false

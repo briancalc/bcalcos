@@ -73,7 +73,7 @@
     <property name="unredirect_overlays" type="empty"/>
     <property name="urgent_blink" type="empty"/>
     <property name="use_compositing" type="empty"/>
-    <property name="workspace_count" type="empty"/>
+    <property name="workspace_count" type="int" value="3"/>
     <property name="wrap_cycle" type="empty"/>
     <property name="wrap_layout" type="empty"/>
     <property name="wrap_resistance" type="empty"/>

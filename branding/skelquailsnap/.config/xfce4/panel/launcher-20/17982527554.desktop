@@ -1,0 +1,24 @@
+[Desktop Entry]
+Version=1.0
+Name=Brave Origin
+GenericName=Web Browser
+Comment=
+Exec=/usr/bin/brave-origin-stable %U
+StartupNotify=true
+StartupWMClass=brave-origin
+Terminal=false
+Icon=brave-origin
+Type=Application
+Categories=Network;WebBrowser;
+MimeType=application/pdf;application/rdf+xml;application/rss+xml;application/xhtml+xml;application/xhtml_xml;application/xml;image/gif;image/jpeg;image/png;image/webp;text/html;text/xml;x-scheme-handler/http;x-scheme-handler/https;x-scheme-handler/chromium;
+Actions=new-window;new-private-window;
+X-XFCE-Source=file:///usr/share/applications/brave-origin.desktop
+Path=
+
+[Desktop Action new-window]
+Name=New Window
+Exec=/usr/bin/brave-origin-stable
+
+[Desktop Action new-private-window]
+Name=New Incognito Window
+Exec=/usr/bin/brave-origin-stable --incognito
